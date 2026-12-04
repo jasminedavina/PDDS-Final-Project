@@ -100,7 +100,3 @@ under-exposed good games show the most "untapped interest" — the Q4 signal.
 - **Clicking a bubble in Q1** sets the genre for Q2, Q3, Q4 and the table.
 - **Clicking a country on the Q4 map** re-ranks the table by playtime in that
   country; **Clear country** resets it to the global average.
-
-## AI acknowledgement
-
-Code drafted with AI assistance (Claude); reviewed, run and verified by [your name].
