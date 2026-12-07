@@ -2,18 +2,26 @@
 data.py — load and clean the Steam dataset, add the derived columns the
 dashboard needs, and summarise genres.
 
-Only the REAL Steam data is handled here. The synthetic country tables are
-built separately in make_synthetic.py.
+The REAL Steam data (steam_games_2026.csv) is cleaned here. We also attach a
+synthetic **wishlist players** demand signal (Steam does not publish wishlist
+counts), which is the dashboard's headline popularity metric — see below. The
+per-country synthetic tables are still built separately in make_synthetic.py.
 
-Key ideas (see dashboard_plan.md / README for the full rationale):
-  - reviews_per_month : how fast a game collects reviews = a proxy for how
-                        many people are actually playing it.
-  - well_reviewed     : high score AND enough reviews to trust the score.
-  - hidden_gem        : well reviewed but under-played for its genre.
+Key ideas (see README for the full rationale):
+  - wishlist_players : synthetic estimate of how many people have a game on their
+                       wishlist = our proxy for how much demand / interest a game
+                       has. This REPLACES the old "reviews stand in for players"
+                       estimate as the headline metric.
+  - reviews_per_month: kept as a secondary signal (review velocity).
+  - well_reviewed    : high score AND enough reviews to trust the score.
+  - hidden_gem       : well reviewed but with FEWER wishlist players than the
+                       median game of its genre — a loved game still flying under
+                       the radar.
 """
 
 import sqlite3
 
+import numpy as np
 import pandas as pd
 
 # --- Constants (no magic numbers scattered through the code) ----------------
@@ -28,25 +36,65 @@ MIN_GENRE_SIZE = 20            # genres smaller than this get merged into "Other
 
 DAYS_PER_MONTH = 30.44         # average days in a month
 
+# Wishlist-players synthetic signal.
+WISHLIST_SEED = 2026           # fixed seed so wishlist_players is reproducible
+WISHLIST_PER_RPM = 480         # scales review velocity -> a plausible wishlist count
+WISHLIST_NOISE_SIGMA = 0.55    # lognormal spread so the metric is not just rpm*k
 
-def load_data(path):
-    """Load the Steam CSV, clean it, and return a DataFrame with derived columns.
+
+def read_raw(path):
+    """Read the raw Steam CSV exactly as stored, tagging every row as real.
+
+    Kept separate from cleaning so synthetic games (same raw columns) can be
+    concatenated BEFORE cleaning — that way genre medians, thresholds and the
+    hidden-gem test are computed over the real + synthetic games together.
+    """
+    # encoding="utf-8-sig" strips the byte-order-mark the file starts with.
+    df = pd.read_csv(path, encoding="utf-8-sig")
+    if "is_synthetic" not in df.columns:
+        df["is_synthetic"] = 0
+    return df
+
+
+def add_wishlist_players(df, rng):
+    """Attach the synthetic `wishlist_players` demand signal (one per game).
+
+    It scales with review velocity (popular games are wishlisted more) plus a
+    lognormal shock, so it is correlated with — but not a deterministic multiple
+    of — reviews_per_month. This keeps the hidden-gem test meaningful: being
+    well reviewed does NOT by itself inflate wishlist players.
+    """
+    n = len(df)
+    shock = rng.lognormal(0.0, WISHLIST_NOISE_SIGMA, n)
+    wishlist = df["reviews_per_month"].to_numpy() * WISHLIST_PER_RPM * shock
+    df["wishlist_players"] = np.clip(np.round(wishlist), 1, None).astype(int)
+    return df
+
+
+def clean_and_derive(df, rng=None):
+    """Clean a raw Steam frame and add every derived column the app needs.
 
     Parameters
     ----------
-    path : str
-        Path to steam_games_2026.csv.
+    df : pd.DataFrame
+        Raw rows in the CSV's column layout (optionally with `is_synthetic`).
+    rng : np.random.Generator, optional
+        Source of randomness for the synthetic wishlist signal. Defaults to a
+        fixed-seed generator so results are reproducible.
 
     Returns
     -------
     pd.DataFrame
-        One row per kept game, with the extra columns listed below.
+        One row per kept game, with the derived columns documented in the
+        module docstring.
     """
-    # encoding="utf-8-sig" strips the byte-order-mark the file starts with.
-    df = pd.read_csv(path, encoding="utf-8-sig")
+    if rng is None:
+        rng = np.random.default_rng(WISHLIST_SEED)
+    if "is_synthetic" not in df.columns:
+        df = df.assign(is_synthetic=0)
 
-    # 1. Parse release dates. Two rows are junk ("April 2026", blank) -> NaT.
-    #    coerce turns anything unparseable into NaT so we can drop it.
+    # 1. Parse release dates. Junk values ("April 2026", blank) -> NaT -> dropped.
+    df = df.copy()
     df["release_date"] = pd.to_datetime(
         df["Release_Date"], format="%Y-%m-%d", errors="coerce"
     )
@@ -55,17 +103,15 @@ def load_data(path):
     # 2. Drop unreleased / unreviewed games (Total_Reviews == 0, ~10% of rows).
     df = df[df["Total_Reviews"] > 0]
 
-    # 3. Age of each game in months, then drop anything younger than MIN_MONTHS
-    #    (not enough time to gather reviews to be judged fairly).
+    # 3. Age of each game in months, then drop anything younger than MIN_MONTHS.
     df["months_since_release"] = (
         (SNAPSHOT - df["release_date"]).dt.days / DAYS_PER_MONTH
     )
     df = df[df["months_since_release"] >= MIN_MONTHS]
 
-    # Work on a fresh copy so later column assignments don't warn about views.
     df = df.copy()
 
-    # 4. Review velocity: reviews gathered per month of life. Our play proxy.
+    # 4. Review velocity: reviews gathered per month of life (secondary signal).
     df["reviews_per_month"] = df["Total_Reviews"] / df["months_since_release"]
 
     # 5. Well reviewed = genuinely liked AND enough reviews to trust the score.
@@ -74,40 +120,66 @@ def load_data(path):
         & (df["Total_Reviews"] >= WELL_REVIEWED_MIN_REVIEWS)
     )
 
-    # 6. Genre = Primary_Genre, but merge tiny genres into "Other" so medians
-    #    and shares are computed on enough games to be meaningful.
+    # 6. Genre = Primary_Genre, but merge tiny genres into "Other".
     genre_counts = df["Primary_Genre"].value_counts()
     small_genres = genre_counts[genre_counts < MIN_GENRE_SIZE].index
     df["genre"] = df["Primary_Genre"].where(
         ~df["Primary_Genre"].isin(small_genres), "Other"
     )
 
-    # 7. Median reviews_per_month within each genre (the genre's "normal" pace).
-    df["genre_median_rpm"] = df.groupby("genre")["reviews_per_month"].transform(
+    # 7. Synthetic wishlist-players demand signal (the headline metric).
+    df = add_wishlist_players(df, rng)
+
+    # 8. Median wishlist players within each genre (the genre's "normal" demand).
+    df["genre_median_wishlist"] = df.groupby("genre")["wishlist_players"].transform(
         "median"
     )
 
-    # 8. Hidden gem = well reviewed but playing slower than its genre's median,
-    #    i.e. a good game that is under-played for its type.
+    # 9. Hidden gem = well reviewed but with FEWER wishlist players than its
+    #    genre's median — a loved game still under the radar.
     df["hidden_gem"] = df["well_reviewed"] & (
-        df["reviews_per_month"] < df["genre_median_rpm"]
+        df["wishlist_players"] < df["genre_median_wishlist"]
     )
 
-    # 9. Pricing / promotion helpers.
+    # 10. Pricing / promotion helpers.
     df["on_sale"] = df["Discount_Pct"] > 0
     df["sale_price"] = df["Price_USD"] * (1 - df["Discount_Pct"] / 100)
 
-    # 10. Release year (used by the year range slider in the app).
+    # 11. Synthetic discount HISTORY (the CSV only has a current snapshot).
+    #     ever_discounted   : has the game ever been on sale?
+    #     last_discount_end : when its most recent discount ended (NaT if never,
+    #                         or if a discount is running right now).
+    #     Used to prioritise games never discounted / last discounted >= 60 days
+    #     ago (see the Top-10 table).
+    n = len(df)
+    on_sale_arr = df["on_sale"].to_numpy()
+    ever = on_sale_arr | (rng.random(n) < 0.6)
+    days_ago = rng.integers(10, 540, n)
+    past_ends = (SNAPSHOT - pd.to_timedelta(days_ago, unit="D")).to_numpy()
+    # Past end only for games that were discounted before but are not on sale now.
+    last_end = np.where(ever & ~on_sale_arr, past_ends,
+                        np.datetime64("NaT"))
+    df["ever_discounted"] = ever
+    df["last_discount_end"] = pd.to_datetime(last_end)
+    df["days_since_discount"] = (SNAPSHOT - df["last_discount_end"]).dt.days
+
+    # 12. Release year and month (used by the month+year filter in the app).
     df["release_year"] = df["release_date"].dt.year
+    df["release_month"] = df["release_date"].dt.month
 
     return df.reset_index(drop=True)
+
+
+def load_data(path, rng=None):
+    """Convenience: read the real CSV and clean it in one call."""
+    return clean_and_derive(read_raw(path), rng=rng)
 
 
 def genre_summary(df):
     """One row per genre with the headline metrics used by the Q1/Q3 charts.
 
     Returns columns:
-        genre, n_games, well_reviewed_share, median_rpm,
+        genre, n_games, well_reviewed_share, median_wishlist,
         discount_coverage, n_hidden_gems
     """
     summary = (
@@ -115,7 +187,7 @@ def genre_summary(df):
         .agg(
             n_games=("genre", "size"),
             well_reviewed_share=("well_reviewed", "mean"),
-            median_rpm=("reviews_per_month", "median"),
+            median_wishlist=("wishlist_players", "median"),
             discount_coverage=("on_sale", "mean"),
             n_hidden_gems=("hidden_gem", "sum"),
         )
@@ -129,11 +201,10 @@ def enrich_stats(games, countries, stats):
 
     The Q4 map and the top-10 table both need the synthetic demand rows
     alongside each game's genre / hidden-gem flags and each country's iso3.
-    This builds that one wide frame so those functions don't each re-join.
     """
     game_cols = games[[
         "AppID", "Name", "genre", "hidden_gem", "well_reviewed", "on_sale",
-        "Review_Score_Pct", "reviews_per_month", "Price_USD",
+        "Review_Score_Pct", "reviews_per_month", "wishlist_players", "Price_USD",
     ]].rename(columns={"AppID": "game_id"})
 
     country_cols = countries[[
@@ -149,9 +220,10 @@ def enrich_stats(games, countries, stats):
 def load_from_db(db_path):
     """Read the games table back from steam.db as a flat DataFrame.
 
-    Returns the SAME columns as load_data() (original CSV names for the raw
-    fields plus the derived columns), so figures.py / app.py can use either
-    source interchangeably. genre_median_rpm is joined in from the genres table.
+    Returns the SAME columns as clean_and_derive() (original CSV names for the
+    raw fields plus the derived columns), so figures.py / app.py can use either
+    source interchangeably. genre_median_wishlist is joined in from the genres
+    table.
 
     Returns
     -------
@@ -165,18 +237,23 @@ def load_from_db(db_path):
                    g.primary_genre      AS Primary_Genre,
                    g.release_date,
                    g.release_year,
+                   g.release_month,
                    g.price_usd          AS Price_USD,
                    g.discount_pct       AS Discount_Pct,
                    g.review_score_pct   AS Review_Score_Pct,
                    g.total_reviews      AS Total_Reviews,
                    g.months_since_release,
                    g.reviews_per_month,
+                   g.wishlist_players,
+                   g.is_synthetic,
                    g.well_reviewed,
                    g.hidden_gem,
                    g.on_sale,
                    g.sale_price,
+                   g.ever_discounted,
+                   g.last_discount_end,
                    ge.genre_name        AS genre,
-                   ge.median_rpm        AS genre_median_rpm
+                   ge.median_wishlist   AS genre_median_wishlist
             FROM games g
             JOIN genres ge ON ge.genre_id = g.genre_id
             """,
@@ -187,10 +264,24 @@ def load_from_db(db_path):
 
     # Restore pandas types the figures expect.
     games["release_date"] = pd.to_datetime(games["release_date"])
-    for col in ["well_reviewed", "hidden_gem", "on_sale"]:
+    games["last_discount_end"] = pd.to_datetime(
+        games["last_discount_end"].replace("", None), errors="coerce"
+    )
+    games["days_since_discount"] = (SNAPSHOT - games["last_discount_end"]).dt.days
+    for col in ["well_reviewed", "hidden_gem", "on_sale", "ever_discounted"]:
         games[col] = games[col].astype(bool)
 
     return games, countries, stats
+
+
+def read_meta(db_path):
+    """Return the meta table as a {key: value} dict (built_at, n_real, ...)."""
+    with sqlite3.connect(db_path) as conn:
+        try:
+            rows = conn.execute("SELECT key, value FROM meta").fetchall()
+        except sqlite3.OperationalError:
+            return {}
+    return dict(rows)
 
 
 # Quick manual check: `python data.py` prints the genre summary.

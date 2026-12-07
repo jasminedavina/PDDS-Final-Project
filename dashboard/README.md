@@ -1,18 +1,28 @@
 # Hidden Gems Dashboard
 
 An interactive Plotly Dash dashboard that helps a gaming-platform manager choose
-which **hidden gems** — well-reviewed games that few people play — to feature in
-a December campaign, and in which countries.
+which **hidden gems** — well-reviewed games that few people wishlist — to feature
+in a December campaign, and in which countries.
 
-It answers four questions, wide to narrow, then produces a top-10 pick list:
+It has a retro **arcade theme** with a **day / night (light / dark) toggle**, and
+is split into two tabs: **"How to use"** (an in-app guide) and **"Dashboard"**
+(the charts). Theme styling lives in `assets/arcade.css` (Dash auto-loads the
+`assets/` folder); figures re-render to match the active theme.
+
+It answers six questions, wide to narrow, then produces a top-10 pick list:
 
 | Chart | Question |
 |---|---|
-| **Q1** Genre quality vs. engagement (bubble) | Which genres are high-quality but under-engaged? |
-| **Q2** Games in genre (scatter) | Within that genre, which games are hidden gems? |
-| **Q3** Discount coverage by genre (bar) | Which genres are already being promoted? |
-| **Q4** Untapped interest (choropleth) | In which countries is interest most untapped? |
-| **Top-10 table** | The campaign pick list — the result of Q1–Q4. |
+| **1** Genre quality vs. demand (bubble) | Which genres are loved but wishlisted less? |
+| **2** Gem share by genre (stacked bar) | What share of each genre is a hidden gem? |
+| **3** Games in genre (scatter) | Which games are hidden gems? |
+| **4** Discount coverage by genre (bar) | Which genres are already on sale? |
+| **5** Gem price ladder (full-width: horizontal bars + read-out) | At what price are hidden gems? |
+| **6** Untapped interest (full-width: flat choropleth + Top Countries list) | Where do people want games most? |
+| **Top-10 table** | The campaign pick list — the result of the charts above. Includes a **Last discount** column (✓ = promo-ready: never discounted, or last discount ended ≥ 60 days ago). |
+
+Charts **1–4** sit in a two-column grid; charts **5** and **6** each span the full
+width (chart on the left, a read-out / rankings panel on the right).
 
 ## Install & run
 
@@ -40,6 +50,7 @@ dashboard/
 ├── figures.py         # one function per question, each returns a Plotly figure
 ├── app.py             # Dash layout + callbacks
 ├── erd.md             # ERD (Mermaid) + relationship notes
+├── assets/arcade.css  # retro arcade theme + light/dark variables (auto-loaded)
 ├── data/              # steam_games_2026.csv (real) + steam.db
 ├── screenshots/       # one PNG per chart
 └── requirements.txt
@@ -48,41 +59,51 @@ dashboard/
 ## The data
 
 The real data is `steam_games_2026.csv` (1,000 Steam games). After cleaning,
-**811 games** remain. Everything is stored in a SQLite database, `data/steam.db`,
-with four tables — see `schema.sql` and `erd.md`.
+**811 real games** remain. On top of those, `make_synthetic.py` fabricates
+**~1,200 extra synthetic games** (clearly flagged `is_synthetic = 1`) so the
+dataset is large enough to explore — roughly **~1,990 games total**. Everything
+is stored in a SQLite database, `data/steam.db`, with four data tables plus a
+small `meta` table — see `schema.sql` and `erd.md`.
 
 ### Cleaning rules (in `data.py`)
 
-- Parse `Release_Date` as `YYYY-MM-DD`; **drop 2 rows** with unparseable dates.
+- Parse `Release_Date` as `YYYY-MM-DD`; drop rows with unparseable dates.
 - **Drop `Total_Reviews == 0`** (unreleased / unreviewed, ~10% of rows).
 - **Drop games younger than 3 months** — too new to be judged fairly.
 - **Snapshot date = 2026-03-20** (the newest reviewed release is 2026-03-13);
   ages are counted back from here.
-- Unused columns: `Estimated_Owners` (just `Total_Reviews × 30`),
-  `24h_Peak_Players` (mostly 0), `Steam_Deck_Status` (always "Unknown"),
-  `All_Tags` (out of scope).
+- Unused CSV columns: `Estimated_Owners`, `Steam_Deck_Status`, `All_Tags`.
 
 ### Key definitions
 
-- **reviews_per_month** = `Total_Reviews / months_since_release` — our proxy for
-  how many people actually play a game (peak-player data is unusable).
+- **wishlist_players** *(headline metric)* — a **synthetic** estimate of how many
+  people have a game on their wishlist = our proxy for demand / interest. Steam
+  publishes no wishlist data, so this is generated (seeded) from review velocity
+  plus a lognormal shock. It **replaces** the old "reviews stand in for players"
+  estimate as the dashboard's main popularity axis.
+- **reviews_per_month** = `Total_Reviews / months_since_release` — kept as a
+  secondary signal (review velocity).
 - **well_reviewed** = `Review_Score_Pct ≥ 85` **and** `Total_Reviews ≥ 1000`
   (high score *and* enough reviews to trust it).
-- **hidden_gem** = well reviewed **and** `reviews_per_month` below the game's
-  **genre median** — a good game that is under-played for its type.
-- Genres with fewer than 20 games (after cleaning) are merged into **"Other"** so
-  medians and shares are computed on enough games to be meaningful.
+- **hidden_gem** = well reviewed **and** `wishlist_players` below the game's
+  **genre median** — a loved game still flying under the radar.
+- Genres with fewer than 20 games are merged into **"Other"** so medians and
+  shares are computed on enough games to be meaningful.
 
-## ⚠️ Synthetic country data
+## ⚠️ Synthetic data
 
-Steam has no country information, so the **`countries`** and
-**`game_country_stats`** tables are **synthetic**, generated by
-`make_synthetic.py` with a fixed seed (42) for reproducibility. They are **not
-real data** and should not be read as actual market figures.
+Several things here are **synthetic** (not real Steam figures), all generated by
+`make_synthetic.py` / `data.py` with fixed seeds for reproducibility:
 
-Demand is generated per game × country from each game's review velocity, a
-per-country `market_weight` (US = 1.00, down to Taiwan = 0.10), and a
-**genre-affinity** table of deliberate patterns:
+- **wishlist_players** (per game) — the headline demand metric above.
+- the **extra games** beyond the real 811 (`is_synthetic = 1`).
+- the **`countries`** and **`game_country_stats`** tables.
+
+Per game × country, wishlist demand is split by a per-country `market_weight`
+(US = 1.00, down to Taiwan = 0.10) and a **genre-affinity** table of deliberate
+patterns. The share of wishlisters who have already converted to **players** is
+lower for well-reviewed / hidden-gem games and for high-affinity markets — so
+those show the most **wishlists-per-player** = the Q4 "untapped interest" signal.
 
 | Pattern | Countries |
 |---|---|
@@ -91,15 +112,23 @@ per-country `market_weight` (US = 1.00, down to Taiwan = 0.10), and a
 | Strategy ×1.5 | Germany, Russia |
 | Action ×1.3 | USA, Brazil |
 
-Wishlists carry a higher ratio for well-reviewed and hidden-gem games, so
-under-exposed good games show the most "untapped interest" — the Q4 signal.
+## Filters & interactions
 
-## Interactions
+- **Released (from → to)** — the month and the year are **separate** dropdowns on
+  each side ( `[month][year]  to  [month][year]` ), filtering every chart and the
+  table down to a month+year range.
+- **Genre** — includes an **"All genres"** option (the default) so nothing has to
+  be specified; pick a genre to focus charts 3, 5, 6 and the table on it.
+- **Country** — **"All"** by default; pick a country (or click it on the map) to
+  rank the table by playtime there.
+- **Reset** — clears every filter back to All genres / All countries / full period.
+- **Clicking a bubble in chart 1** sets the genre.
+- **"Hide games already on sale"** toggle on the Top-10 table.
+- A **"data last updated"** strip (build time, snapshot date, real/synthetic
+  counts) is read from the `meta` table.
 
-- **Release-year slider** filters every chart and the table.
-- **Clicking a bubble in Q1** sets the genre for Q2, Q3, Q4 and the table.
-- **Clicking a country on the Q4 map** re-ranks the table by playtime in that
-  country; **Clear country** resets it to the global average.
+> **Note:** the Q4 world map loads its base geometry from Plotly's CDN, so it
+> needs an internet connection the first time the page renders.
 
 ## AI acknowledgement
 
