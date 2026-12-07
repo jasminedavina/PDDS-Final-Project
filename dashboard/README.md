@@ -127,8 +127,8 @@ those show the most **wishlists-per-player** = the Q4 "untapped interest" signal
 - A **"data last updated"** strip (build time, snapshot date, real/synthetic
   counts) is read from the `meta` table.
 
-> **Note:** the Q4 world map loads its base geometry from Plotly's CDN, so it
-> needs an internet connection the first time the page renders.
+> **Note:** the chart 6 world map loads its base geometry from Plotly's CDN, so
+> it needs an internet connection the first time the page renders.
 
 ## AI acknowledgement
 
