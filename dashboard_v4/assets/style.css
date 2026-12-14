@@ -1,0 +1,38 @@
+/* ------------------------------------------------------------------ *
+ * style.css — hover interactivity for the Home Page Dashboard (v4).
+ *
+ * Dash automatically loads every file in this "assets" folder, so just
+ * editing this file (and reloading the page) changes how the UI feels.
+ * The accent colour below should match BLUE in figures.py (#2563EB).
+ * ------------------------------------------------------------------ */
+
+:root {
+    --accent: #2563EB;   /* keep in sync with BLUE in figures.py */
+}
+
+/* KPI number cards + chart cards: lift gently and glow on hover. */
+.card-lift {
+    transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.card-lift:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 20px rgba(37, 99, 235, .15);
+    border-color: var(--accent) !important;
+}
+
+/* Reset button: fills with the accent colour on hover. */
+.reset-btn {
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.reset-btn:hover {
+    background: var(--accent) !important;
+    color: #fff !important;
+    border-color: var(--accent) !important;
+}
+
+/* Little hint that the map is clickable. */
+.map-hint {
+    font-size: 12px;
+    color: #8A8A8A;
+    margin: 6px 2px 0 2px;
+}
