@@ -144,6 +144,23 @@ def review_label_counts(frame):
                          "n": [int(counts.get(l, 0)) for l in LABEL_ORDER]})
 
 
+def review_quality_counts(frame):
+    """Per review-label counts split by the SECOND trust rule (1,000+ reviews).
+
+    'trusted' = meets both rules (80%+ score AND 1,000+ reviews) -> can feature.
+    'few'     = everything else in that bucket (low score, or too few reviews).
+    This makes the 1,000-review rule visible on the chart, not just in the KPI.
+    """
+    rows = []
+    for label in LABEL_ORDER:
+        sub = frame[frame["review_label"] == label]
+        trusted = int(((sub["review_score_pct"] >= TRUST_SCORE)
+                       & (sub["total_reviews"] >= TRUST_REVIEWS)).sum())
+        rows.append({"label": label, "trusted": trusted,
+                     "few": int(len(sub) - trusted)})
+    return pd.DataFrame(rows)
+
+
 def scatter_trusted(frame):
     """Trusted games with their player/hours percentiles and flags."""
     cols = ["game_name", "genre", "players_pct", "hours_pct",
