@@ -16,7 +16,7 @@ import os
 import sqlite3
 
 import dash
-from dash import dcc, html, Input, Output, State, ctx
+from dash import dcc, html, Input, Output, State
 
 import figures
 import metrics
@@ -501,11 +501,11 @@ def update(genre, country, n, compare_sel):
                for gid, nm in zip(top["game_id"], top["game_name"])]
     option_vals = {o["value"] for o in options}
     top3 = [o["value"] for o in options[:3]]
-    # Changing only the Country must NOT wipe the user's comparison — the same
-    # games are just being viewed for another market. So on a country change we
-    # keep their current picks (dropping any no longer featured); genre / N
-    # changes (and the first load) reset to the top 3.
-    if ctx.triggered_id == "country-dd" and compare_sel:
+    # Keep the user's comparison picks across ANY filter change (country, genre
+    # or N) — a filter change shouldn't wipe their selection. Drop only games
+    # that are no longer featured; fall back to the top 3 when there is no
+    # selection yet, or none of the picks survive the new filter.
+    if compare_sel:
         kept = [v for v in compare_sel if v in option_vals]
         default = kept if kept else top3
     else:
