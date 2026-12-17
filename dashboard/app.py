@@ -542,10 +542,16 @@ def update(genre, country, n, compare_sel):
     # Dynamic headlines that name the actual number of games being featured, so
     # the page title and the list title stay in step with the N slider (and with
     # how many slots could really be filled). Singular when only one game.
-    noun = "game" if n_featured == 1 else "games"
-    page_title = f"Which {n_featured} {noun} should we feature next month?"
-    this_these = "this" if n_featured == 1 else "these"
-    list_title = f"Feature {this_these} {n_featured} {noun} in next month's banner"
+    if n_featured == 0:
+        # No games qualify — drop the "0" and stay generic; the real count is
+        # already visible in the KPI and the note below.
+        page_title = "Which games should we feature next month?"
+        list_title = "No games match this filter yet"
+    else:
+        noun = "game" if n_featured == 1 else "games"
+        page_title = f"Which {n_featured} {noun} should we feature next month?"
+        this_these = "this" if n_featured == 1 else "these"
+        list_title = f"Feature {this_these} {n_featured} {noun} in next month's banner"
 
     return (trusted_val, candidate_val, featured_val,
             answer, c1, c2, c3, c4, heat, options, default,
