@@ -510,14 +510,15 @@ def update(genre, country, n, compare_sel):
     option_vals = {o["value"] for o in options}
     top3 = [o["value"] for o in options[:3]]
     # Keep the user's comparison picks across ANY filter change (country, genre
-    # or N) — a filter change shouldn't wipe their selection. Drop only games
-    # that are no longer featured; fall back to the top 3 when there is no
-    # selection yet, or none of the picks survive the new filter.
+    # or N) — a filter change shouldn't wipe their selection. Only the first
+    # load (no selection yet) seeds the top 3.
     if compare_sel:
-        kept = [v for v in compare_sel if v in option_vals]
-        default = kept if kept else top3
+        # Keep the still-featured picks. If none survive the new filter, clear
+        # the comparison (empty) rather than substituting other games — the
+        # chart then shows its "pick games" empty state and the note says why.
+        default = [v for v in compare_sel if v in option_vals]
     else:
-        default = top3
+        default = top3   # first load: start with the top 3
 
     # If the filter change dropped games the user was comparing, say which ones
     # and why, so a disappearing line isn't mistaken for missing data.
