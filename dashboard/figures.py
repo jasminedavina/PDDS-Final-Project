@@ -429,13 +429,13 @@ def _series_lines(series, value_col, title, question, yaxis, money=False,
 
 def fig_players_series(series):
     return _series_lines(series, "players_growth_pct", "Player growth per month",
-                         "Month-over-month player growth; compare the pattern at any size.",
+                         "Month-over-month player growth | compare the pattern at any size.",
                          "Player growth vs. last month", pct=True)
 
 
 def fig_revenue_series(series):
     return _series_lines(series, "revenue_growth_pct", "Revenue growth per month",
-                         "Month-over-month growth; free-to-play titles flagged grey at 0.",
+                         "Month-over-month growth | free-to-play titles flagged grey at 0.",
                          "Revenue growth vs. last month", pct=True, flag_free=True)
 
 
