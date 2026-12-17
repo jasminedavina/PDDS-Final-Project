@@ -358,7 +358,7 @@ def fig_map(map_df, selected_iso=None):
 
 # --- TAB 3: compare featured games over time --------------------------------
 def _series_lines(series, value_col, title, question, yaxis, money=False,
-                  zero_ref=False, pct=False):
+                  zero_ref=False, pct=False, flag_free=False):
     """Shared builder for the two time-series: one coloured line per game.
 
     zero_ref=True (or pct=True) keeps the axis around 0 and draws a zero line,
@@ -372,6 +372,18 @@ def _series_lines(series, value_col, title, question, yaxis, money=False,
     groups = list(series.groupby("game_name", sort=False))
     for i, (name, g) in enumerate(groups):
         col = LINE_COLORS[i % len(LINE_COLORS)]
+        # Free-to-play games ($0 price) earn no store revenue, so their revenue
+        # growth is undefined (0/0 = NaN) and no line would draw. Flag them with
+        # a muted dotted line pinned at 0 so they stay visible and explained.
+        if flag_free and float(g["price_usd"].iloc[0]) == 0.0:
+            fig.add_scatter(
+                x=g["month"].astype(str), y=[0.0] * len(g),
+                mode="lines+markers", name=_short(name, 18) + " · Free-to-play",
+                line=dict(color=SUB, width=1.8, dash="dot"),
+                marker=dict(size=4, color=SUB),
+                hovertemplate=(f"<b>{name}</b><br>Free-to-play — "
+                               "no store revenue to track<extra></extra>"))
+            continue
         if pct:
             fmt = "%{y:+.1f}%"           # signed percent, e.g. -3.2%
         elif money and zero_ref:
@@ -409,8 +421,8 @@ def fig_players_series(series):
 
 def fig_revenue_series(series):
     return _series_lines(series, "revenue_growth_pct", "Revenue growth per month",
-                         "Month-over-month revenue growth; a down month dips below 0.",
-                         "Revenue growth vs. last month", pct=True)
+                         "Month-over-month growth; free-to-play titles flagged grey at 0.",
+                         "Revenue growth vs. last month", pct=True, flag_free=True)
 
 
 def _big(v):

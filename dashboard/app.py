@@ -380,7 +380,9 @@ tab_order = html.Div(id="pane-order", className="tab-pane",
     chart_card("ts-revenue",
                "Revenue growth = month-over-month % change in revenue, where "
                "Revenue = purchases × price × (1 − discount). Below 0 means revenue "
-               "fell from the prior month, even if the game is still profitable.",
+               "fell from the prior month, even if the game is still profitable. "
+               "Free-to-play titles (price $0) earn through in-game purchases the "
+               "dataset doesn’t track, so they’re flagged grey at 0 rather than plotted.",
                extra="stack-gap"),
 ])
 
