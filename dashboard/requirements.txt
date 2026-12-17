@@ -1,5 +1,4 @@
-dash
-pandas
-plotly
-kaleido
-gunicorn
+dash>=2.14
+pandas>=2.0
+plotly>=5.18
+numpy>=1.24

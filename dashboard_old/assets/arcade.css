@@ -7,7 +7,14 @@
    Data-viz colours (orange/blue/grey) are set per-figure in figures.py and read
    well on both backgrounds; this file themes the page chrome only. */
 
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Mono:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600;700&family=League+Spartan:wght@400;500;600;700;800&display=swap');
+
+:root {
+  /* Fonts are variables so the "plain" skin (data-skin="plain") can swap the
+     retro pixel/mono faces for a clean sans without touching every rule. */
+  --font-display: "Press Start 2P", monospace;   /* headings, labels, buttons */
+  --font-body: "Space Mono", ui-monospace, monospace;  /* body text */
+}
 
 :root,
 :root[data-theme="dark"] {
@@ -46,7 +53,7 @@ html, body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-body);
   transition: background .25s ease, color .25s ease;
 }
 
@@ -59,7 +66,7 @@ body::before {
   mix-blend-mode: multiply;
 }
 
-.pixel { font-family: "Press Start 2P", monospace; letter-spacing: .5px; }
+.pixel { font-family: var(--font-display); letter-spacing: .5px; }
 
 .app-root { max-width: 1280px; margin: 0 auto; padding: 22px 20px 60px; }
 
@@ -69,7 +76,7 @@ body::before {
   gap: 16px; flex-wrap: wrap; margin-bottom: 10px;
 }
 .page-title {
-  font-family: "Press Start 2P", monospace;
+  font-family: var(--font-display);
   font-size: clamp(16px, 3vw, 26px); line-height: 1.4;
   color: var(--accent); margin: 2px 0 8px;
   text-shadow: 3px 3px 0 rgba(0,0,0,.35);
@@ -78,12 +85,13 @@ body::before {
 .subtitle { color: var(--muted); margin: 0; max-width: 760px; }
 
 .theme-btn {
-  font-family: "Press Start 2P", monospace; font-size: 9px; cursor: pointer;
+  font-family: var(--font-display); font-size: 9px; cursor: pointer;
   background: var(--panel); color: var(--accent);
   border: 2px solid var(--edge); border-radius: 4px; padding: 10px 12px;
   white-space: nowrap; box-shadow: var(--shadow); transition: .1s;
 }
 .theme-btn:hover { border-color: var(--accent); }
+.header-btns { display: flex; gap: 10px; flex-wrap: wrap; }
 
 .meta-strip {
   display: flex; gap: 18px; flex-wrap: wrap; align-items: center;
@@ -94,7 +102,7 @@ body::before {
 /* --- Tabs ------------------------------------------------------------------ */
 .app-tabs { margin: 6px 0 16px; border-bottom: 2px solid var(--edge) !important; }
 .app-tab {
-  font-family: "Press Start 2P", monospace !important; font-size: 10px !important;
+  font-family: var(--font-display) !important; font-size: 10px !important;
   background: transparent !important; color: var(--muted) !important;
   border: none !important; border-bottom: 3px solid transparent !important;
   padding: 14px 16px !important;
@@ -117,14 +125,14 @@ body::before {
 }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > label {
-  font-family: "Press Start 2P", monospace; font-size: 8px; color: var(--cyan);
+  font-family: var(--font-display); font-size: 8px; color: var(--cyan);
 }
 .filterbar .sep { color: var(--dim); align-self: center; padding-bottom: 8px; }
 
 .btn {
   height: 38px; padding: 0 18px; cursor: pointer; border-radius: 4px;
   border: 2px solid var(--edge); background: var(--bg2); color: var(--ink);
-  font-family: "Press Start 2P", monospace; font-size: 9px; transition: .1s;
+  font-family: var(--font-display); font-size: 9px; transition: .1s;
 }
 .btn:hover { border-color: var(--accent); color: var(--accent); }
 
@@ -136,7 +144,7 @@ body::before {
   background: var(--accent);
 }
 .kpi .v {
-  font-family: "Press Start 2P", monospace;
+  font-family: var(--font-display);
   font-size: clamp(15px, 2.3vw, 22px); color: var(--highlight);
 }
 .kpi .l { color: var(--muted); font-size: 12px; margin-top: 10px; }
@@ -159,7 +167,7 @@ body::before {
   background: var(--bg2); border: 2px solid var(--edge); border-radius: 6px;
   padding: 16px 18px;
 }
-.callout-head { font-family: "Press Start 2P", monospace; font-size: 9px;
+.callout-head { font-family: var(--font-display); font-size: 9px;
   color: var(--cyan); margin-bottom: 12px; }
 .callout p { color: var(--ink); font-size: 15px; line-height: 1.7; margin: 0 0 12px; }
 .callout p:last-child { margin-bottom: 0; }
@@ -167,13 +175,13 @@ body::before {
 
 /* Top Countries list (beside the map) */
 .top-countries { width: 100%; }
-.tc-head { font-family: "Press Start 2P", monospace; font-size: 8px;
+.tc-head { font-family: var(--font-display); font-size: 8px;
   color: var(--cyan); margin-bottom: 12px; }
 .tc-cols { display: flex; gap: 18px; }
 .tc-col { flex: 1; }
 .tc-row { display: flex; align-items: center; gap: 8px; padding: 5px 0;
   border-bottom: 1px dashed var(--edge); font-size: 13px; }
-.tc-rank { font-family: "Press Start 2P", monospace; font-size: 9px;
+.tc-rank { font-family: var(--font-display); font-size: 9px;
   color: var(--highlight); width: 16px; }
 .tc-name { color: var(--ink); flex: 1; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; }
@@ -186,7 +194,7 @@ body::before {
   display: flex; justify-content: space-between; align-items: center;
   flex-wrap: wrap; gap: 10px;
 }
-.table-head h3 { font-family: "Press Start 2P", monospace; font-size: 12px;
+.table-head h3 { font-family: var(--font-display); font-size: 12px;
   color: var(--accent); margin: 0; }
 .caption { color: var(--muted); font-size: 13px; margin: 6px 0 2px; }
 
@@ -205,7 +213,7 @@ body::before {
 /* --- Methodology / instructions ------------------------------------------- */
 .method-card { margin-top: 16px; }
 .method-card h3, .info-card h2, .info-card h3 {
-  font-family: "Press Start 2P", monospace; color: var(--accent);
+  font-family: var(--font-display); color: var(--accent);
 }
 .method-card h3 { font-size: 12px; }
 .info-card h2 { font-size: 14px; line-height: 1.5; }
@@ -214,7 +222,7 @@ body::before {
 .info-card p, .info-card li { color: var(--ink); }
 .info-card .lead { color: var(--muted); font-size: 14px; }
 .badge {
-  display: inline-block; font-family: "Press Start 2P", monospace; font-size: 8px;
+  display: inline-block; font-family: var(--font-display); font-size: 8px;
   padding: 4px 7px; border-radius: 3px; margin-right: 6px; color: #17131f;
 }
 .badge.gem { background: var(--highlight); }
@@ -267,6 +275,80 @@ body::before {
   color: var(--dim) !important;
 }
 .dash-dropdown-search-icon { color: var(--muted) !important; }
+
+/* === "Plain" skin — an ordinary, non-arcade UI ============================ *
+   Toggled by data-skin="plain" on <html> (default skin is the arcade one).
+   It swaps the pixel/mono fonts for a clean sans, drops the CRT scanlines and
+   pixel text-shadows, and uses a neutral slate palette — while keeping the same
+   layout and the same chart colours. Works in both day and night.            */
+
+:root[data-skin="plain"] {
+  /* League Spartan for the chunky headings/labels; Inter for readable body. */
+  --font-display: "League Spartan", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --shadow: 0 1px 3px rgba(15, 23, 42, .12);
+}
+/* a touch bolder overall than the arcade skin */
+:root[data-skin="plain"] body { font-weight: 500; }
+
+:root[data-skin="plain"][data-theme="dark"] {
+  --bg: #0f172a; --bg2: #1e293b; --panel: #1e293b; --edge: #334155;
+  --ink: #e2e8f0; --muted: #94a3b8; --dim: #64748b;
+  --accent: #7dd3fc; --highlight: #fb923c; --cyan: #7dd3fc;
+  --field-bg: #0f172a; --scan: transparent;
+}
+
+:root[data-skin="plain"][data-theme="light"] {
+  --bg: #f1f5f9; --bg2: #f8fafc; --panel: #ffffff; --edge: #e2e8f0;
+  --ink: #0f172a; --muted: #475569; --dim: #94a3b8;
+  --accent: #0369a1; --highlight: #ea580c; --cyan: #0369a1;
+  --field-bg: #ffffff; --scan: transparent;
+}
+
+/* drop the arcade flourishes */
+:root[data-skin="plain"] body::before { display: none; }
+:root[data-skin="plain"] .page-title { text-shadow: none; letter-spacing: -.01em; }
+:root[data-skin="plain"] .pixel { letter-spacing: 0; }
+:root[data-skin="plain"] .card { border-width: 1px; border-radius: 10px; }
+:root[data-skin="plain"] .btn,
+:root[data-skin="plain"] .theme-btn,
+:root[data-skin="plain"] .dash-dropdown { border-width: 1px !important; }
+
+/* the pixel font is visually large per-em, so a sans at the same px looks tiny;
+   bump the display-font sizes back up to normal UI sizes in the plain skin */
+:root[data-skin="plain"] .page-title { font-size: clamp(20px, 3vw, 30px); }
+:root[data-skin="plain"] .field > label {
+  font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
+}
+:root[data-skin="plain"] .app-tab { font-size: 14px !important; }
+:root[data-skin="plain"] .theme-btn { font-size: 12px; }
+:root[data-skin="plain"] .btn { font-size: 12px; }
+:root[data-skin="plain"] .kpi .v { font-size: clamp(24px, 3vw, 32px); }
+:root[data-skin="plain"] .table-head h3 { font-size: 16px; }
+:root[data-skin="plain"] .method-card h3 { font-size: 15px; }
+:root[data-skin="plain"] .info-card h2 { font-size: 18px; line-height: 1.4; }
+:root[data-skin="plain"] .info-card h3 { font-size: 14px; }
+:root[data-skin="plain"] .callout-head,
+:root[data-skin="plain"] .tc-head { font-size: 11px; letter-spacing: .03em; }
+:root[data-skin="plain"] .tc-rank { font-size: 12px; }
+:root[data-skin="plain"] .badge { font-size: 10px; }
+
+/* League Spartan reads thin at its default weight, so give the display-font
+   elements a heavy weight to get the "chunky" look. */
+:root[data-skin="plain"] .page-title,
+:root[data-skin="plain"] .kpi .v { font-weight: 800; }
+:root[data-skin="plain"] .app-tab,
+:root[data-skin="plain"] .field > label,
+:root[data-skin="plain"] .theme-btn,
+:root[data-skin="plain"] .btn,
+:root[data-skin="plain"] .table-head h3,
+:root[data-skin="plain"] .method-card h3,
+:root[data-skin="plain"] .info-card h2,
+:root[data-skin="plain"] .info-card h3,
+:root[data-skin="plain"] .callout-head,
+:root[data-skin="plain"] .tc-head,
+:root[data-skin="plain"] .tc-rank,
+:root[data-skin="plain"] .badge { font-weight: 700; }
 
 @media (max-width: 860px) {
   .chart-grid { grid-template-columns: 1fr; }

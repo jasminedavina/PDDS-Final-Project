@@ -32,12 +32,12 @@ def main():
         "OR wishlists_added<0 OR purchases<0").fetchone()[0]
     check("2. No negative players/playtime/wishlists/purchases", neg == 0, f"{neg} bad rows")
 
-    # 3. Every game has 10 countries x 6 months = 60 rows.
+    # 3. Every game has 10 countries x 12 months = 120 rows.
     rows = conn.execute(
         "SELECT game_id, COUNT(*) c FROM Game_Country_Month GROUP BY game_id").fetchall()
-    bad3 = [g for g, c in rows if c != 60]
+    bad3 = [g for g, c in rows if c != 120]
     n_games = conn.execute("SELECT COUNT(*) FROM Game").fetchone()[0]
-    check("3. Every game has exactly 60 (10x6) rows",
+    check("3. Every game has exactly 120 (10x12) rows",
           len(bad3) == 0 and len(rows) == n_games, f"{len(bad3)} games off")
 
     # 4. reviews and players are not a copy (corr < 0.9).
@@ -54,17 +54,17 @@ def main():
     check("5. All four Chart-2 boxes have >=5 trusted games",
           min(tl, tr, bl, br) >= 5, f"TL={tl} TR={tr} BL={bl} BR={br}")
 
-    # 6. Top 10 (All/All) has exactly 10, all trusted and candidate.
-    top = metrics.top10_table(f)
-    top_rows = f[f["top10"]]
-    check("6. Top 10 has exactly 10, all trusted & candidate",
+    # 6. Featured (All/All, N=10) has exactly 10, all trusted and candidate.
+    top = metrics.featured_table(f)
+    top_rows = f[f["featured"]]
+    check("6. Featured (N=10) has exactly 10, all trusted & candidate",
           len(top) == 10 and bool(top_rows["trusted"].all()) and bool(top_rows["candidate"].all()),
           f"{len(top)} featured")
 
-    # 7. Top 10 differs for at least two countries.
-    t1 = set(metrics.top10_table(metrics.compute(conn, "All", 1))["game_id"])
-    t7 = set(metrics.top10_table(metrics.compute(conn, "All", 7))["game_id"])
-    check("7. Top 10 differs between two countries", t1 != t7,
+    # 7. Featured set differs for at least two countries.
+    t1 = set(metrics.featured_table(metrics.compute(conn, "All", 1))["game_id"])
+    t7 = set(metrics.featured_table(metrics.compute(conn, "All", 7))["game_id"])
+    check("7. Featured set differs between two countries", t1 != t7,
           f"USA vs JPN share {len(t1 & t7)}/10")
 
     conn.close()

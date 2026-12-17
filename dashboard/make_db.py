@@ -21,8 +21,16 @@ SCHEMA_PATH = os.path.join(HERE, "schema.sql")
 
 SEED = 42
 
-# The 6 months up to the March-2026 snapshot (oldest -> newest).
-MONTHS = ["2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03"]
+# Synthetic monthly history, oldest -> newest, ending Nov 2026. Extended to a
+# full 3 years (36 months) so Tab 3 can show multi-year trends, not just 2026.
+N_MONTHS = 36
+_END_MONTH = pd.Timestamp("2026-11-01")
+MONTHS = [(_END_MONTH - pd.DateOffset(months=i)).strftime("%Y-%m")
+          for i in range(N_MONTHS - 1, -1, -1)]
+
+# Every genre must hold at least this many games; small genres are topped up
+# with clearly-flagged synthetic games (is_synthetic = 1).
+MIN_PER_GENRE = 15
 
 # Countries (name, iso3, market weight). US & China largest.
 COUNTRIES = [
@@ -100,7 +108,57 @@ def load_real():
 
     print(f"Loaded {n0} rows; dropped {dropped_missing} with missing "
           f"Name/Genre/Review_Score/Total_Reviews; kept {len(df)}.")
-    return df.reset_index(drop=True)
+    df = df.reset_index(drop=True)
+    df["is_synthetic"] = 0
+    return df
+
+
+# Word lists for plausible synthetic game names.
+_ADJ = ["Lost", "Hidden", "Neon", "Ancient", "Crimson", "Shattered", "Eternal",
+        "Silent", "Frozen", "Rising", "Broken", "Golden", "Hollow", "Wandering",
+        "Obsidian", "Radiant", "Starbound", "Verdant", "Drifting", "Iron"]
+_NOUN = ["Realm", "Legacy", "Odyssey", "Frontier", "Empire", "Saga", "Horizon",
+         "Chronicle", "Depths", "Ascent", "Requiem", "Covenant", "Expanse",
+         "Vanguard", "Echoes", "Tidings", "Dominion", "Parade", "Circuit", "Haven"]
+
+
+def topup_genres(games, rng):
+    """Add synthetic games to any genre with fewer than MIN_PER_GENRE games.
+
+    Synthetic rows carry is_synthetic = 1 and get a spread of review scores and
+    counts (some high enough to be 'trusted'), so every genre can still yield
+    hidden gems.  They use game ids above the real AppID range.
+    """
+    counts = games["Primary_Genre"].value_counts()
+    next_id = int(games["AppID"].max()) + 1
+    extra = []
+    for genre, cnt in counts.items():
+        for _ in range(max(0, MIN_PER_GENRE - int(cnt))):
+            name = f"{_ADJ[rng.integers(len(_ADJ))]} {_NOUN[rng.integers(len(_NOUN))]}"
+            days = int(rng.integers(120, 1500))
+            rel = (pd.Timestamp("2026-11-01") - pd.Timedelta(days=days)).strftime("%Y-%m-%d")
+            extra.append({
+                "AppID": next_id,
+                "Name": name,
+                "Primary_Genre": genre,
+                "release_date": rel,
+                "Price_USD": round(float(rng.choice(
+                    [0, 4.99, 9.99, 14.99, 19.99, 24.99, 29.99, 39.99, 59.99])), 2),
+                "Discount_Pct": int(rng.choice([0, 0, 0, 10, 20, 33, 50])),
+                "Review_Score_Pct": float(np.clip(rng.normal(83, 9), 45, 99)),
+                "Total_Reviews": int(np.clip(rng.lognormal(6.8, 1.1), 40, 80000)),
+                "is_synthetic": 1,
+            })
+            next_id += 1
+    if not extra:
+        print("Top-up: every genre already has >= "
+              f"{MIN_PER_GENRE} games; none added.")
+        return games
+    add = pd.DataFrame(extra)
+    print(f"Top-up: added {len(add)} synthetic games so every genre has >= "
+          f"{MIN_PER_GENRE} "
+          f"({', '.join(sorted(add['Primary_Genre'].unique()))}).")
+    return pd.concat([games, add], ignore_index=True)
 
 
 def make_synthetic(games, rng):
@@ -121,12 +179,22 @@ def make_synthetic(games, rng):
     noise_p = rng.lognormal(0.0, NOISE_SIGMA, n)
     p0 = reviews * rp * noise_p / 10.0        # /10 keeps monthly actives sensible
 
-    # 2. Monthly growth trend: ~15% of games grow 8-25%/mo, rest flat/slow decline.
+    # 2. Monthly trajectory over the full history = a gentle per-game growth
+    #    trend x a yearly seasonal cycle x small monthly noise. ~15% of games
+    #    grow briskly, the rest drift. Rates are modest because the history is
+    #    long (36 months) and compounds; seasonality + noise give the
+    #    month-to-month pattern the Tab-3 charts exist to show.
     grow = rng.random(n) < 0.15
-    monthly_factor = np.where(grow, 1.0 + rng.uniform(0.08, 0.25, n),
-                              rng.uniform(0.97, 1.02, n))
-    exp = np.arange(len(MONTHS))                       # 0..5
-    monthly_total = p0[:, None] * (monthly_factor[:, None] ** exp[None, :])  # (n,6)
+    monthly_factor = np.where(grow, 1.0 + rng.uniform(0.02, 0.06, n),
+                              rng.uniform(0.985, 1.01, n))
+    exp = np.arange(len(MONTHS))                        # 0..M-1
+    trend = monthly_factor[:, None] ** exp[None, :]              # (n, M)
+    amp = rng.uniform(0.05, 0.20, n)                            # seasonal strength
+    phase = rng.uniform(0.0, 12.0, n)                          # seasonal offset
+    seasonal = 1.0 + amp[:, None] * np.sin(
+        2.0 * np.pi * (exp[None, :] + phase[:, None]) / 12.0)   # (n, M)
+    mnoise = rng.lognormal(0.0, 0.05, (n, len(MONTHS)))        # small wobble
+    monthly_total = p0[:, None] * trend * seasonal * mnoise     # (n, M)
 
     # 3. Hours per player: genre-based, drawn INDEPENDENTLY of players.
     hpp_game = hpp * rng.lognormal(0.0, 0.40, n)       # (n,)
@@ -153,7 +221,7 @@ def make_synthetic(games, rng):
     # Per-country momentum: in a country where a genre is favoured, that genre's
     # games gain share month over month -> their growth% is higher in that
     # country, so the top 10 changes when you switch countries.
-    cg_rate = (pref - 1.0) * 0.08                        # (n,10), 0 where neutral
+    cg_rate = (pref - 1.0) * 0.03   # gentler: compounds over the longer history
 
     # Country wishlist-propensity row vector.
     country_wl = np.array([COUNTRY_WL.get(i, 1.0) for i in iso], dtype=float)  # (10,)
@@ -186,6 +254,7 @@ def make_synthetic(games, rng):
 def main():
     rng = np.random.default_rng(SEED)
     games = load_real()
+    games = topup_genres(games, rng)
 
     # Build dimension tables.
     genres = sorted(games["Primary_Genre"].unique())
@@ -200,13 +269,14 @@ def main():
         "discount_pct": games["Discount_Pct"].astype(int),
         "review_score_pct": games["Review_Score_Pct"].astype(float),
         "total_reviews": games["Total_Reviews"].astype(int),
+        "is_synthetic": games["is_synthetic"].astype(int),
     })
 
     gcm = make_synthetic(games, rng)
 
-    # Write the database.
-    if os.path.exists(DB_PATH):
-        os.remove(DB_PATH)
+    # Write the database. We rebuild IN PLACE (schema.sql drops & recreates every
+    # table) rather than deleting the file, so a dev server that still holds it
+    # open on Windows doesn't block the rebuild.
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute("PRAGMA foreign_keys = ON;")
         with open(SCHEMA_PATH, encoding="utf-8") as fh:

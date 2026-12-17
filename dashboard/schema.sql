@@ -1,86 +1,54 @@
--- schema.sql — relational schema for the Hidden Gems dashboard (SQLite).
+-- schema.sql — Steam Home Page Dashboard v4 (SQLite)
 --
--- This is the single source of the ERD. Four data tables + a small meta table:
+-- Normalized, RAW VALUES ONLY. No averages, percentages, ranks, flags or scores
+-- are stored here; every metric is computed in metrics.py.
 --
---   genres  1---*  games  1---*  game_country_stats  *---1  countries
+--   Genre 1─* Game 1─* Game_Country_Month *─1 Country
 --
---   genres              : one row per genre (a dimension). Holds the per-genre
---                         summary metrics used by the Q1/Q3 charts.
---   games               : one row per cleaned game (real Steam data + synthetic).
---   countries           : one row per country (a dimension). SYNTHETIC.
---   game_country_stats  : demand per game x country (the bridge/fact). SYNTHETIC.
---   meta                : key/value build info (built_at, counts) for "last updated".
---
--- Run order: tables are created parents-first so the foreign keys resolve.
+--   Game               : one row per REAL game (stable + raw store values).
+--   Genre              : genre dimension.
+--   Country            : country dimension (SYNTHETIC).
+--   Game_Country_Month : players / playtime / wishlists / purchases per
+--                        game x country x month (SYNTHETIC monthly history).
 
 PRAGMA foreign_keys = ON;
 
-DROP TABLE IF EXISTS game_country_stats;
-DROP TABLE IF EXISTS games;
-DROP TABLE IF EXISTS countries;
-DROP TABLE IF EXISTS genres;
-DROP TABLE IF EXISTS meta;
+DROP TABLE IF EXISTS Game_Country_Month;
+DROP TABLE IF EXISTS Game;
+DROP TABLE IF EXISTS Country;
+DROP TABLE IF EXISTS Genre;
 
--- Genre dimension -----------------------------------------------------------
-CREATE TABLE genres (
-    genre_id            INTEGER PRIMARY KEY,
-    genre_name          TEXT    NOT NULL UNIQUE,
-    n_games             INTEGER NOT NULL,
-    well_reviewed_share REAL    NOT NULL,   -- share of genre that is well reviewed
-    median_wishlist     REAL    NOT NULL,   -- median wishlist_players in genre
-    discount_coverage   REAL    NOT NULL,   -- share of genre currently on sale
-    n_hidden_gems       INTEGER NOT NULL
+CREATE TABLE Genre (
+  genre_id    INTEGER PRIMARY KEY,
+  genre_name  TEXT NOT NULL UNIQUE
 );
 
--- Games (real Steam data, cleaned, + synthetic extras) -----------------------
-CREATE TABLE games (
-    game_id              INTEGER PRIMARY KEY,          -- Steam AppID (synthetic >= 9000001)
-    name                 TEXT    NOT NULL,
-    genre_id             INTEGER NOT NULL,
-    primary_genre        TEXT    NOT NULL,             -- original genre (pre-merge)
-    release_date         TEXT    NOT NULL,             -- ISO 'YYYY-MM-DD'
-    release_year         INTEGER NOT NULL,
-    release_month        INTEGER NOT NULL,             -- 1-12, for the month+year filter
-    price_usd            REAL    NOT NULL,
-    discount_pct         INTEGER NOT NULL,
-    review_score_pct     INTEGER NOT NULL,
-    total_reviews        INTEGER NOT NULL,
-    months_since_release REAL    NOT NULL,
-    reviews_per_month    REAL    NOT NULL,             -- secondary signal
-    wishlist_players     INTEGER NOT NULL,             -- headline demand metric (synthetic)
-    is_synthetic         INTEGER NOT NULL,             -- 0 = real Steam game, 1 = fabricated
-    well_reviewed        INTEGER NOT NULL,             -- 0/1 boolean
-    hidden_gem           INTEGER NOT NULL,             -- 0/1 boolean
-    on_sale              INTEGER NOT NULL,             -- 0/1 boolean (snapshot)
-    sale_price           REAL    NOT NULL,
-    ever_discounted      INTEGER NOT NULL,             -- 0/1: ever been on sale (synthetic)
-    last_discount_end    TEXT,                         -- ISO date of last discount end, '' if never/ongoing
-    FOREIGN KEY (genre_id) REFERENCES genres (genre_id)
+CREATE TABLE Game (
+  game_id          INTEGER PRIMARY KEY,          -- = AppID (real) or a high id (synthetic)
+  game_name        TEXT NOT NULL,
+  genre_id         INTEGER NOT NULL REFERENCES Genre(genre_id),
+  release_date     DATE,
+  price_usd        REAL NOT NULL CHECK (price_usd >= 0),
+  discount_pct     INTEGER NOT NULL CHECK (discount_pct BETWEEN 0 AND 100),
+  review_score_pct REAL NOT NULL CHECK (review_score_pct BETWEEN 0 AND 100),
+  total_reviews    INTEGER NOT NULL CHECK (total_reviews >= 0),
+  -- 1 = synthetic filler added so every genre has >= 15 games; 0 = real Kaggle row.
+  is_synthetic     INTEGER NOT NULL DEFAULT 0 CHECK (is_synthetic IN (0, 1))
 );
 
--- Country dimension (SYNTHETIC) ----------------------------------------------
-CREATE TABLE countries (
-    country_id    INTEGER PRIMARY KEY,
-    country_name  TEXT NOT NULL,
-    iso3          TEXT NOT NULL,          -- ISO-3166 alpha-3, for the choropleth
-    region        TEXT NOT NULL,
-    market_weight REAL NOT NULL           -- relative market size (US = 1.00)
+CREATE TABLE Country (                          -- synthetic
+  country_id   INTEGER PRIMARY KEY,
+  country_name TEXT NOT NULL,
+  iso3         TEXT NOT NULL UNIQUE             -- needed for the map
 );
 
--- Demand per game x country (SYNTHETIC) --------------------------------------
-CREATE TABLE game_country_stats (
-    game_id            INTEGER NOT NULL,
-    country_id         INTEGER NOT NULL,
-    players            INTEGER NOT NULL,
-    wishlists          INTEGER NOT NULL,
-    avg_playtime_hours REAL    NOT NULL,
-    PRIMARY KEY (game_id, country_id),
-    FOREIGN KEY (game_id)    REFERENCES games (game_id),
-    FOREIGN KEY (country_id) REFERENCES countries (country_id)
-);
-
--- Build metadata (for the "data last updated" line) --------------------------
-CREATE TABLE meta (
-    key   TEXT PRIMARY KEY,
-    value TEXT NOT NULL
+CREATE TABLE Game_Country_Month (               -- synthetic
+  game_id         INTEGER NOT NULL REFERENCES Game(game_id),
+  country_id      INTEGER NOT NULL REFERENCES Country(country_id),
+  month           TEXT NOT NULL,                 -- 'YYYY-MM'
+  players         INTEGER NOT NULL CHECK (players >= 0),         -- active players that month
+  playtime_hours  REAL    NOT NULL CHECK (playtime_hours >= 0),  -- total hours played that month
+  wishlists_added INTEGER NOT NULL CHECK (wishlists_added >= 0),
+  purchases       INTEGER NOT NULL CHECK (purchases >= 0),
+  PRIMARY KEY (game_id, country_id, month)
 );

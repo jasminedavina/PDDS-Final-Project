@@ -1,135 +1,112 @@
-# Hidden Gems Dashboard
+# Steam Home Page Dashboard (v4)
 
-An interactive Plotly Dash dashboard that helps a gaming-platform manager choose
-which **hidden gems** — well-reviewed games that few people wishlist — to feature
-in a December campaign, and in which countries.
+An answer-first dashboard for a **Steam Store Merchandising & Promotions Manager**:
+it recommends which games to feature in next month's top banner to boost sales, how
+many to feature, and in what order.
 
-It has a retro **arcade theme** with a **day / night (light / dark) toggle**, and
-is split into two tabs: **"How to use"** (an in-app guide) and **"Dashboard"**
-(the charts). Theme styling lives in `assets/arcade.css` (Dash auto-loads the
-`assets/` folder); figures re-render to match the active theme.
+**Main question:** *Which games should we feature in next month's top banner?*
 
-It answers six questions, wide to narrow, then produces a top-10 pick list:
+**Decision rule:** Feature well-reviewed games that keep players engaged but that
+few people play yet, ranked by how fast they are growing and how many people are
+waiting to buy them.
 
-| Chart | Question |
-|---|---|
-| **1** Genre quality vs. demand (bubble) | Which genres are loved but wishlisted less? |
-| **2** Gem share by genre (stacked bar) | What share of each genre is a hidden gem? |
-| **3** Games in genre (scatter) | Which games are hidden gems? |
-| **4** Discount coverage by genre (bar) | Which genres are already on sale? |
-| **5** Gem price ladder (full-width: horizontal bars + read-out) | At what price are hidden gems? |
-| **6** Untapped interest (full-width: flat choropleth + Top Countries list) | Where do people want games most? |
-| **Top-10 table** | The campaign pick list — the result of the charts above. Includes a **Last discount** column (✓ = promo-ready: never discounted, or last discount ended ≥ 60 days ago). |
+Three tabs, driven by shared sidebar controls (genre, country, and a
+**"Games to feature" slider** that sets how many games, N, make the banner):
 
-Charts **1–4** sit in a two-column grid; charts **5** and **6** each span the full
-width (chart on the left, a read-out / rankings panel on the right).
+1. **The Pick** — the N featured games (ranked list), three funnel KPIs, and a
+   "how the featured list is chosen" explainer.
+2. **Evidence** — the four supporting charts (review quality, engagement scatter,
+   growth, pent-up demand).
+3. **Homepage order** — compare selected featured games' **players-per-month** and
+   **revenue-per-month** trends, plus a **scorecard heatmap** that ranks them
+   (top = first banner slot) across Rating, Players, Revenue, Growth and Demand.
 
-## Install & run
+---
+
+## How to run
 
 ```bash
-cd dashboard
-python -m venv venv
-# Windows:  .\venv\Scripts\Activate.ps1
-# macOS/Linux:  source venv/bin/activate
 pip install -r requirements.txt
-
-python build_db.py     # builds data/steam.db from the CSV + synthetic data
-python app.py          # serves http://127.0.0.1:8050
+python make_db.py       # builds steam.db (real data + synthetic history)
+python check_data.py    # sanity checks — should print ALL CHECKS PASSED
+python app.py           # opens on http://localhost:8054
 ```
 
-Open <http://127.0.0.1:8050> in a browser.
+---
 
-## Project files
+## Metrics (all computed in `metrics.py`, never stored in the DB)
 
-```
-dashboard/
-├── data.py            # load_data() cleaning + derived columns; load_from_db(); genre_summary()
-├── make_synthetic.py  # generates the synthetic country tables (seed = 42)
-├── schema.sql         # SQLite DDL — the four tables and their keys (basis for the ERD)
-├── build_db.py        # builds data/steam.db from the CSV + synthetic data
-├── figures.py         # one function per question, each returns a Plotly figure
-├── app.py             # Dash layout + callbacks
-├── erd.md             # ERD (Mermaid) + relationship notes
-├── assets/arcade.css  # retro arcade theme + light/dark variables (auto-loaded)
-├── data/              # steam_games_2026.csv (real) + steam.db
-├── screenshots/       # one PNG per chart
-└── requirements.txt
-```
-
-## The data
-
-The real data is `steam_games_2026.csv` (1,000 Steam games). After cleaning,
-**811 real games** remain. On top of those, `make_synthetic.py` fabricates
-**~1,200 extra synthetic games** (clearly flagged `is_synthetic = 1`) so the
-dataset is large enough to explore — roughly **~1,990 games total**. Everything
-is stored in a SQLite database, `data/steam.db`, with four data tables plus a
-small `meta` table — see `schema.sql` and `erd.md`.
-
-### Cleaning rules (in `data.py`)
-
-- Parse `Release_Date` as `YYYY-MM-DD`; drop rows with unparseable dates.
-- **Drop `Total_Reviews == 0`** (unreleased / unreviewed, ~10% of rows).
-- **Drop games younger than 3 months** — too new to be judged fairly.
-- **Snapshot date = 2026-03-20** (the newest reviewed release is 2026-03-13);
-  ages are counted back from here.
-- Unused CSV columns: `Estimated_Owners`, `Steam_Deck_Status`, `All_Tags`.
-
-### Key definitions
-
-- **wishlist_players** *(headline metric)* — a **synthetic** estimate of how many
-  people have a game on their wishlist = our proxy for demand / interest. Steam
-  publishes no wishlist data, so this is generated (seeded) from review velocity
-  plus a lognormal shock. It **replaces** the old "reviews stand in for players"
-  estimate as the dashboard's main popularity axis.
-- **reviews_per_month** = `Total_Reviews / months_since_release` — kept as a
-  secondary signal (review velocity).
-- **well_reviewed** = `Review_Score_Pct ≥ 85` **and** `Total_Reviews ≥ 1000`
-  (high score *and* enough reviews to trust it).
-- **hidden_gem** = well reviewed **and** `wishlist_players` below the game's
-  **genre median** — a loved game still flying under the radar.
-- Genres with fewer than 20 games are merged into **"Other"** so medians and
-  shares are computed on enough games to be meaningful.
-
-## ⚠️ Synthetic data
-
-Several things here are **synthetic** (not real Steam figures), all generated by
-`make_synthetic.py` / `data.py` with fixed seeds for reproducibility:
-
-- **wishlist_players** (per game) — the headline demand metric above.
-- the **extra games** beyond the real 811 (`is_synthetic = 1`).
-- the **`countries`** and **`game_country_stats`** tables.
-
-Per game × country, wishlist demand is split by a per-country `market_weight`
-(US = 1.00, down to Taiwan = 0.10) and a **genre-affinity** table of deliberate
-patterns. The share of wishlisters who have already converted to **players** is
-lower for well-reviewed / hidden-gem games and for high-affinity markets — so
-those show the most **wishlists-per-player** = the Q4 "untapped interest" signal.
-
-| Pattern | Countries |
+| Metric | Definition |
 |---|---|
-| Casual ×1.8 | Japan, Indonesia |
-| RPG ×1.5 | Japan |
-| Strategy ×1.5 | Germany, Russia |
-| Action ×1.3 | USA, Brazil |
+| Review label | ≥95 Overwhelmingly Positive · 80–94 Very Positive · 70–79 Mostly Positive · 40–69 Mixed · <40 Negative |
+| **Trusted** | review score ≥ 80% **and** total reviews ≥ 1,000 |
+| Players | average monthly players over the 12 months |
+| Hours per player | SUM(playtime) ÷ SUM(players) |
+| **Candidate** | trusted **and** engagement in the top half **and** players in the bottom half (ranked among trusted games in the current filter) |
+| Growth % | (players last 3 months − previous 3 months) ÷ previous 3 months × 100 |
+| Wishlist ratio | SUM(wishlists added) ÷ SUM(purchases) |
+| **Revenue** | SUM(purchases) × price × (1 − discount) — **derived**, not stored |
+| Growth score / Demand score | rank (0–100) of growth % / wishlist ratio among candidates |
+| **Final score** | (growth score + demand score) ÷ 2 |
+| **Featured (top N)** | the N candidates with the highest final score (N set by the slider) |
+| **Placement score** | mean of Rating, Revenue, Growth, Demand (0–100) among the featured games — orders the home-page scorecard |
 
-## Filters & interactions
+If fewer than N candidates exist for a filter, all of them are shown and the
+answer subtitle says so.
 
-- **Released (from → to)** — the month and the year are **separate** dropdowns on
-  each side ( `[month][year]  to  [month][year]` ), filtering every chart and the
-  table down to a month+year range.
-- **Genre** — includes an **"All genres"** option (the default) so nothing has to
-  be specified; pick a genre to focus charts 3, 5, 6 and the table on it.
-- **Country** — **"All"** by default; pick a country (or click it on the map) to
-  rank the table by playtime there.
-- **Reset** — clears every filter back to All genres / All countries / full period.
-- **Clicking a bubble in chart 1** sets the genre.
-- **"Hide games already on sale"** toggle on the Top-10 table.
-- A **"data last updated"** strip (build time, snapshot date, real/synthetic
-  counts) is read from the `meta` table.
+---
 
-> **Note:** the chart 6 world map loads its base geometry from Plotly's CDN, so
-> it needs an internet connection the first time the page renders.
+## Real vs synthetic data
 
-## AI acknowledgement
+**Real** (from `data/steam_games_2026.csv` — Kaggle "Top Steam Games", snapshot
+~early 2026), stored in the `Game` / `Genre` tables:
 
-Code drafted with AI assistance (Claude); reviewed, run and verified by [your name].
+- game name, genre, release date, price, discount, **review score %**, total reviews
+
+**Synthetic** (generated in `make_db.py` with a fixed seed, `rng(42)`):
+
+- **Topped-up games** — small genres (Massively Multiplayer, Sports, Early Access,
+  "Unknown") are filled with synthetic games so **every genre has at least 15**.
+  These rows carry `is_synthetic = 1` in `Game`, are labelled with a **"sample"**
+  chip in the UI, and total 39 of the 1,039 games.
+- **`Country` and `Game_Country_Month` tables** — 10 countries; **12 monthly
+  observations (2025-12 → 2026-11)**; **players, playtime hours, wishlists added,
+  purchases** per game × country × month. Revenue is derived from purchases
+  (above), not stored.
+
+Steam publishes no player history, playtime, wishlist or country-level data, so
+those are modelled. Players are **not** a fixed multiple of reviews (the review-to-
+player factor varies by genre, plus strong random noise — verified correlation
+< 0.9), hours-per-player is drawn independently of players, ~15% of games are put
+on a growth trend, and each game's monthly totals are split across countries by
+market size × a per-country genre preference, so **the featured set changes when you
+pick a different country**. Price-sensitive markets wishlist and wait for sales more,
+so demand varies by country.
+
+The dropped CSV columns (`Estimated_Owners` = reviews × 30, `24h_Peak_Players`
+mostly 0, `Steam_Deck_Status` always "Unknown", `All_Tags` unused) are not stored.
+
+---
+
+## Database (normalized, raw values only)
+
+```
+Genre 1─* Game 1─* Game_Country_Month *─1 Country
+```
+
+`Game` holds raw store values; `Game_Country_Month` holds the raw monthly country
+numbers. No averages, percentages, ranks, flags or scores are stored — every
+metric above is recomputed in `metrics.py` for the current filters.
+
+---
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `schema.sql` | CREATE TABLE statements |
+| `make_db.py` | builds `steam.db`: loads real data + generates synthetic history |
+| `metrics.py` | SQL queries (JOINs) + all calculations, one helper per chart |
+| `figures.py` | one function per chart, returns a Plotly figure |
+| `app.py` | Dash layout + callbacks (one main callback keeps charts in sync) |
+| `check_data.py` | sanity checks (prints PASS/FAIL) |
