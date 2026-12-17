@@ -8,3 +8,8 @@ Task12.1_Jasmine.py
 __pycache__/
 *.pyc
 *.log
+
+# Older dashboard versions kept locally only (not published)
+dashboard_v2/
+dashboard_v3/
+dashboard_v4/

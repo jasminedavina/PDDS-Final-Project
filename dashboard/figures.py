@@ -178,7 +178,7 @@ def fig_reviews(counts, n_trusted):
     take = (f"{n_trusted} pass both rules; {few_but_rated} more are "
             f"well-rated but short on reviews.")
     fig = _layout(fig, "Review score and number of reviews",
-                  f"{n_trusted} games clear both trust rules.",
+                  f"{n_trusted} has positive reviews and enough reviews to be trusted. ",
                   height=430, legend=True)
     fig.update_layout(barmode="stack",
                       legend=dict(orientation="h", y=-0.32, x=0.5, xanchor="center",

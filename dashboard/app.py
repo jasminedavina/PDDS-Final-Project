@@ -174,7 +174,7 @@ sidebar = html.Div(className="sidebar", children=[
     ]),
 
     html.Div([
-        html.Div("Games to feature", className="side-section"),
+        html.Div("Number of Games to feature", className="side-section"),
         html.Div(className="side-block", children=[
             html.Label("Feature 10 games", id="n-label", className="side-label"),
             dcc.Slider(id="n-featured", min=5, max=20, step=1, value=10,
@@ -208,9 +208,9 @@ sidebar = html.Div(className="sidebar", children=[
 
     html.Div(className="side-foot", children=[
         html.Div("How this works", className="side-section"),
-        html.P("Games pass three steps: trusted (well reviewed) → candidate "
-               "(engaged, few players) → featured (your chosen number, by "
-               "growth + demand).", className="side-help"),
+        html.P("Games pass three steps: well-reviewed → high engagement "
+               "but few player → highest combination score of "
+               "growth + demand", className="side-help"),
     ]),
 ])
 
@@ -233,7 +233,7 @@ def funnel_step(badge, title, desc, ref, final=False):
 howto = html.Div(className="card howto", children=[
     html.Div(className="list-head", children=[
         html.H2("How the featured list is chosen", className="card-title"),
-        html.P("Every game passes three gates; the survivors are then ranked, and "
+        html.P("Every game passes three gates. The survivors are then ranked, and "
                "you pick how many make the banner. See it in the Evidence tab.",
                className="card-sub"),
     ]),
@@ -252,7 +252,7 @@ howto = html.Div(className="card howto", children=[
         "demand score (each 0–100, measured among the candidates). That is why a "
         "game can reach the featured list ",
         html.B("without being #1 on any single chart"),
-        " — it wins on the best all-round mix, not by leading one measure.",
+        " — it wins on the best all-round combination, not by leading one measure.",
     ], className="howto-note"),
 ])
 
@@ -279,7 +279,7 @@ tab_pick = html.Div(id="pane-pick", className="tab-pane", children=[
         html.Div(className="list-head", children=[
             html.H2("Feature these games in next month's banner",
                     id="list-title", className="card-title"),
-            html.P("Your picks — already well-reviewed and engaged, "
+            html.P("The picks — already well-reviewed and engaged, "
                    "ranked on growth + demand.", className="card-sub"),
         ]),
         html.Div(id="answer-list", className="list-wrap"),
@@ -289,9 +289,9 @@ tab_pick = html.Div(id="pane-pick", className="tab-pane", children=[
     chart_card("heatmap",
                "Each cell is the game's real figure — Rating (% positive), Players "
                "(avg/month), Revenue, Growth (last 6 months) and Demand (people "
-               "waiting to buy per buyer, e.g. 9×). Darker = stronger than the other "
+               "waiting to buy per buyer). Darker = stronger than the other "
                "featured games in that column. Banner order uses overall strength on "
-               "Rating, Revenue, Growth and Demand; Players is context only.",
+               "Rating, Revenue, Growth and Demand.",
                extra="stack-gap"),
     howto,
 ])
@@ -303,11 +303,11 @@ tab_evidence = html.Div(id="pane-evidence", className="tab-pane",
     html.Div(className="grid-2", children=[
         chart_card("c1",
                    "Review score = positive reviews ÷ total reviews. A game is "
-                   "Trusted (dark bars) when that score is ≥ 80% and it has "
+                   "Trusted when that score is ≥ 80% and it has "
                    "≥ 1,000 reviews."),
         chart_card("c2",
-                   "Hours per player = total playtime ÷ total players. A Candidate "
-                   "(blue) is a trusted game with above-median hours-per-player but "
+                   "Hours per player = total playtime ÷ total players. A Good candidate "
+                   "is a trusted game with above-median hours-per-player but "
                    "below-median players, among trusted games in the current filter."),
     ]),
     # Charts 3 & 4 are horizontal bar charts with long game-name rows, so they
@@ -319,7 +319,7 @@ tab_evidence = html.Div(id="pane-evidence", className="tab-pane",
     chart_card("c4",
                "Demand = how many people are waiting to buy for each one who "
                "already has (wishlist adds ÷ sales). “9×” means 9 people have "
-               "wishlisted it for every 1 who bought it — lots of pent-up demand. "
+               "wishlisted it for every 1 who bought it. "
                "The Demand score ranks each candidate 0–100 on this.", extra="stack-gap"),
     html.P("Tip: use the Country filter in the sidebar to focus every chart on "
            "one country, then “Reset to all countries” to clear it.",
@@ -334,8 +334,7 @@ tab_order = html.Div(id="pane-order", className="tab-pane",
         html.Div(className="list-head", children=[
             html.H2("Compare featured games", className="card-title"),
             html.P("Pick games to compare their month-over-month player- and "
-                   "revenue-growth rates (as %, so any size compares fairly). "
-                   "The banner-order scorecard is on the “The Pick” tab.",
+                   "revenue-growth rates (as %, so any size compares fairly). ",
                    className="card-sub"),
         ]),
         html.Div(className="compare-wrap", children=[
@@ -394,13 +393,12 @@ main = html.Div(className="main", children=[
             html.H1("Which games should we feature next month?",
                     id="page-title", className="page-title"),
             html.P("Feature well-reviewed games that keep players engaged but "
-                   "that few people play yet — ranked by how fast they are "
+                   "that few people play ranked by how fast they are "
                    "growing and how many people are waiting to buy them.",
                    className="page-sub"),
         ]),
         html.Div(className="head-badges", children=[
             html.Span("Data through Nov 2026", className="badge"),
-            html.Span("Engagement metrics synthetic", className="badge"),
         ]),
     ]),
 
@@ -418,12 +416,6 @@ main = html.Div(className="main", children=[
     tab_pick,
     tab_evidence,
     tab_order,
-
-    html.P("Engagement data spans Dec 2023–Nov 2026 (synthetic). Review scores "
-           "and game details are real (Kaggle Top Steam Games); players, "
-           "playtime, wishlists, purchases, revenue and the country split are "
-           "synthetic. Small genres include flagged “sample” games so every "
-           "genre has at least 15.", className="foot-note"),
 ])
 
 
