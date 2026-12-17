@@ -122,7 +122,11 @@ def compute(conn, genre="All", country="All", n=10):
     df.loc[tmask, "players_pct"] = _pct(df.loc[tmask, "avg_players"])
     df.loc[tmask, "hours_pct"] = _pct(df.loc[tmask, "hours_per_player"])
 
-    df["candidate"] = (df["trusted"] & (df["hours_pct"] >= 50) & (df["players_pct"] < 50))
+    # Free-to-play games (price $0) are excluded from the recommendation: there
+    # is no store revenue to gain by featuring them, so they can be Trusted
+    # (shown in the review chart) but never become candidates or get featured.
+    df["candidate"] = (df["trusted"] & (df["hours_pct"] >= 50)
+                       & (df["players_pct"] < 50) & (df["price_usd"] > 0))
 
     # Scores among candidates.
     df["growth_score"] = np.nan

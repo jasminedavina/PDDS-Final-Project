@@ -177,7 +177,7 @@ def fig_reviews(counts, n_trusted):
 
     take = (f"{n_trusted} pass both rules; {few_but_rated} more are "
             f"well-rated but short on reviews.")
-    fig = _layout(fig, "Review score and number of reviews",
+    fig = _layout(fig, "Step 1 · Review score and number of reviews",
                   f"{n_trusted} has positive reviews and enough reviews to be trusted. ",
                   height=430, legend=True)
     fig.update_layout(barmode="stack",
@@ -237,7 +237,7 @@ def fig_engagement(scatter, n_candidates):
                            bgcolor="rgba(255,255,255,0.85)",
                            xanchor="left" if x < 50 else "right")
 
-    fig = _layout(fig, "Player base vs. time spent in game",
+    fig = _layout(fig, "Step 2 · Player base vs. time spent in game",
                   "Engaged but under-played — orange = the picks.",
                   height=430, legend=True)
     fig.update_xaxes(title=dict(text="Fewer players ←            → More players",
@@ -264,12 +264,12 @@ def fig_growth(cand, n=15):
         textposition="outside", hovertext=d["game_name"], hoverinfo="text",
         showlegend=False))
     _featured_legend(fig)
-    fig = _layout(fig, "Player growth over the last 6 months",
+    fig = _layout(fig, "Step 3 · Player growth over the last 6 months",
                   "15 fastest-growing candidates.",
                   height=520, legend=True)
     lo = min(0.0, float(d["growth_pct"].min())) * 1.25
     hi = max(0.0, float(d["growth_pct"].max())) * 1.30
-    fig.update_xaxes(title="Player growth, last 6 months", ticksuffix="%",
+    fig.update_xaxes(title="Player growth", ticksuffix="%",
                      range=[lo, hi])
     # Force a label on every bar: on a short chart Plotly otherwise auto-thins
     # the category ticks and shows only every other game name.
@@ -291,13 +291,13 @@ def fig_demand(cand, n=15):
         marker_color=colors, text=labels, textposition="outside",
         hovertext=d["game_name"], hoverinfo="text", showlegend=False))
     _featured_legend(fig)
-    fig = _layout(fig, "People waiting to buy, per buyer",
+    fig = _layout(fig, "Step 3 · People waiting to buy, per buyer",
                   "15 highest-demand candidates",
                   height=520, legend=True)
     # Extra right-hand room so the end-of-bar labels (e.g. "9.0  · on sale")
     # on the longest bars are not clipped at the plot edge.
     hi = float(d["wishlist_ratio"].max()) * 1.72 if len(d) else 1.0
-    fig.update_xaxes(title="People waiting to buy, per buyer", range=[0, hi])
+    fig.update_xaxes(title="Waiting to buy, per buyer", range=[0, hi])
     # Force a label on every bar (see fig_growth): avoids Plotly thinning the
     # category ticks to every other game name on a short chart.
     fig.update_yaxes(title="", tickmode="linear", dtick=1)

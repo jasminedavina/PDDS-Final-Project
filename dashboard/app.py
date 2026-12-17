@@ -16,7 +16,7 @@ import os
 import sqlite3
 
 import dash
-from dash import dcc, html, Input, Output, State
+from dash import dcc, html, Input, Output, State, ctx
 
 import figures
 import metrics
@@ -300,6 +300,24 @@ tab_pick = html.Div(id="pane-pick", className="tab-pane", children=[
 # --- Tab 2: "Evidence" — the five charts ------------------------------------
 tab_evidence = html.Div(id="pane-evidence", className="tab-pane",
                         style={"display": "none"}, children=[
+    # Header card: the 3-step flow, so the charts below read as a pipeline.
+    html.Div(className="card howto", children=[
+        html.Div(className="list-head", children=[
+            html.H2("How the picks are found — in 3 steps", className="card-title"),
+            html.P("Each chart below is one step. Read them in order to see how "
+                   "the featured list is built.", className="card-sub"),
+        ]),
+        html.Div(className="funnel", children=[
+            funnel_step("1", "Well-reviewed", "High share of positive reviews",
+                        "Chart 1"),
+            html.Div("→", className="funnel-arrow"),
+            funnel_step("2", "Under-played gems",
+                        "Loved per player, but played by few", "Chart 2"),
+            html.Div("→", className="funnel-arrow"),
+            funnel_step("3", "Ranked", "Top player growth + buyer demand",
+                        "Charts 3 & 4", final=True),
+        ]),
+    ]),
     html.Div(className="grid-2", children=[
         chart_card("c1",
                    "Review score = positive reviews ÷ total reviews. A game is "
@@ -457,8 +475,8 @@ def _n_label(n):
     Output("compare-dd", "options"), Output("compare-dd", "value"),
     Output("page-title", "children"), Output("list-title", "children"),
     Input("genre-dd", "value"), Input("country-dd", "value"),
-    Input("n-featured", "value"))
-def update(genre, country, n):
+    Input("n-featured", "value"), State("compare-dd", "value"))
+def update(genre, country, n, compare_sel):
     n = int(n or 10)
     conn = sqlite3.connect(DB)
     try:
@@ -478,10 +496,20 @@ def update(genre, country, n):
     finally:
         conn.close()
 
-    # Compare dropdown: options = the featured games; default = top 3.
+    # Compare dropdown: options = the featured games.
     options = [{"label": nm, "value": int(gid)}
                for gid, nm in zip(top["game_id"], top["game_name"])]
-    default = [o["value"] for o in options[:3]]
+    option_vals = {o["value"] for o in options}
+    top3 = [o["value"] for o in options[:3]]
+    # Changing only the Country must NOT wipe the user's comparison — the same
+    # games are just being viewed for another market. So on a country change we
+    # keep their current picks (dropping any no longer featured); genre / N
+    # changes (and the first load) reset to the top 3.
+    if ctx.triggered_id == "country-dd" and compare_sel:
+        kept = [v for v in compare_sel if v in option_vals]
+        default = kept if kept else top3
+    else:
+        default = top3
 
     # Big number + a muted "/ base" so the three cards read as a funnel:
     # trusted  →  candidates (of trusted)  →  featured (of candidates).
