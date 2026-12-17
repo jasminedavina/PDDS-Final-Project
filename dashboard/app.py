@@ -310,17 +310,17 @@ tab_evidence = html.Div(id="pane-evidence", className="tab-pane",
                    "(blue) is a trusted game with above-median hours-per-player but "
                    "below-median players, among trusted games in the current filter."),
     ]),
-    html.Div(className="grid-2", children=[
-        chart_card("c3",
-                   "Growth % = how much the player base has changed over the last "
-                   "6 months (the latest month vs. 6 months ago). The Growth score "
-                   "ranks each candidate 0–100 on this."),
-        chart_card("c4",
-                   "Demand = how many people are waiting to buy for each one who "
-                   "already has (wishlist adds ÷ sales). “9×” means 9 people have "
-                   "wishlisted it for every 1 who bought it — lots of pent-up demand. "
-                   "The Demand score ranks each candidate 0–100 on this."),
-    ]),
+    # Charts 3 & 4 are horizontal bar charts with long game-name rows, so they
+    # get the full width (stacked) rather than being squeezed side by side.
+    chart_card("c3",
+               "Growth % = how much the player base has changed over the last "
+               "6 months (the latest month vs. 6 months ago). The Growth score "
+               "ranks each candidate 0–100 on this.", extra="stack-gap"),
+    chart_card("c4",
+               "Demand = how many people are waiting to buy for each one who "
+               "already has (wishlist adds ÷ sales). “9×” means 9 people have "
+               "wishlisted it for every 1 who bought it — lots of pent-up demand. "
+               "The Demand score ranks each candidate 0–100 on this.", extra="stack-gap"),
     html.P("Tip: use the Country filter in the sidebar to focus every chart on "
            "one country, then “Reset to all countries” to clear it.",
            className="map-hint"),
