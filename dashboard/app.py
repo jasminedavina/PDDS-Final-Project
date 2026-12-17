@@ -70,6 +70,10 @@ FONTS = [
 app = dash.Dash(__name__, external_stylesheets=FONTS)
 app.title = "Steam Home Page Dashboard"
 
+# The underlying Flask server, exposed for production WSGI servers (gunicorn):
+#   gunicorn app:server
+server = app.server
+
 
 def kpi(idv, icon, label, sub="", tone="plain"):
     """An icon-led stat card: icon tile + label, big number, small caption.
