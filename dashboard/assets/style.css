@@ -305,6 +305,11 @@ html, body {
 .gl-star-off { color: #DADBE4; letter-spacing: 1px; }
 .gl-pct { color: var(--muted); font-size: 12px; margin-left: 7px; }
 .gl-metric { font-weight: 600; color: var(--ink); white-space: nowrap; }
+
+/* Center the Rating, Growth and Waiting-to-buy columns (header + value). */
+.game-list th:nth-child(n+4),
+.game-list td:nth-child(n+4) { text-align: center; }
+.gl-rating { justify-content: center; }
 .gl-note {
     font-size: 12.5px; color: var(--accent-ink);
     background: var(--accent-soft); border-radius: 10px;
