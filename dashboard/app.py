@@ -366,6 +366,10 @@ tab_order = html.Div(id="pane-order", className="tab-pane",
         # Shown when a filter change drops games that are no longer featured, so
         # the user isn't confused about why a line disappeared.
         html.Div(id="compare-note", className="compare-note"),
+        # Remembers the selection the main callback last set, so a genuine user
+        # edit of the dropdown can be told apart from a programmatic update and
+        # clear the drop note.
+        dcc.Store(id="note-sel"),
         # Period filter: separate Month + Year dropdowns for the start and end
         # of the window. The Month list is clamped per year (see callbacks), so
         # a month with no data can't be selected.
@@ -481,7 +485,7 @@ def _n_label(n):
     Output("heatmap", "figure"),
     Output("compare-dd", "options"), Output("compare-dd", "value"),
     Output("page-title", "children"), Output("list-title", "children"),
-    Output("compare-note", "children"),
+    Output("compare-note", "children"), Output("note-sel", "data"),
     Input("genre-dd", "value"), Input("country-dd", "value"),
     Input("n-featured", "value"), State("compare-dd", "value"))
 def update(genre, country, n, compare_sel):
@@ -556,7 +560,20 @@ def update(genre, country, n, compare_sel):
 
     return (trusted_val, candidate_val, featured_val,
             answer, c1, c2, c3, c4, heat, options, default,
-            page_title, list_title, compare_note)
+            page_title, list_title, compare_note, default)
+
+
+# --- clear the drop note once the user edits the comparison themselves -------
+# Fires on every compare-dd change. If the new value equals what the main
+# callback last set (note-sel), it's a programmatic update from a filter change,
+# so the note is kept; any other change is a real user edit and clears it.
+@app.callback(Output("compare-note", "children", allow_duplicate=True),
+              Input("compare-dd", "value"), State("note-sel", "data"),
+              prevent_initial_call=True)
+def clear_compare_note(value, last_set):
+    if (value or []) == (last_set or []):
+        return dash.no_update
+    return ""
 
 
 # --- Tab 3 time-series: react to the compare selection, country + period -----

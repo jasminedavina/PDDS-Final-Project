@@ -139,7 +139,9 @@ html, body {
 /* Note shown when a compared game drops out of the featured list on a filter
    change. Hidden entirely when the callback sends an empty string. */
 .compare-note {
-    margin: 10px 2px 18px;   /* bottom gap so it isn't crowding the date filter */
+    /* 10px sides to line up with the dropdown + date filter; bottom gap so it
+       isn't crowding the date filter. */
+    margin: 10px 10px 18px;
     padding: 8px 12px;
     font-size: 13px;
     line-height: 1.5;
