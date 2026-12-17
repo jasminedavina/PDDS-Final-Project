@@ -297,11 +297,146 @@ html, body {
 }
 .gl-empty-msg { padding: 28px; text-align: center; color: var(--muted); }
 
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+/* minmax(0, 1fr) — not a bare 1fr — so the columns can shrink below the
+ * charts' intrinsic width; otherwise the two side-by-side Plotly graphs push
+ * this row wider than the full-width cards above and below it. */
+.grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin: 16px 0; }
 .stack-gap { margin: 16px 0; }
 
 .map-hint { font-size: 12px; color: var(--muted); margin: 10px 2px 0; }
 .foot-note { font-size: 12px; color: var(--muted); margin: 18px 2px 0; line-height: 1.5; }
+
+/* ------------------------------------------------------------------ *
+ * Workflow tabs (pill style) — one user, two stages
+ * ------------------------------------------------------------------ */
+.navtabs { display: flex !important; gap: 10px; border: none !important; margin: 2px 2px 20px; }
+.navtab {
+    border: 1px solid var(--line) !important;
+    background: var(--card) !important;
+    color: var(--ink-2) !important;
+    border-radius: 999px !important;
+    padding: 10px 20px !important;
+    font-family: "Poppins", "Manrope", sans-serif;
+    font-weight: 600; font-size: 13.5px;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.navtab:hover { border-color: var(--accent) !important; color: var(--accent) !important; }
+.navtab--on {
+    background: var(--accent) !important;
+    color: #FFFFFF !important;
+    border-color: var(--accent) !important;
+}
+.tab-pane { animation: fade .2s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ------------------------------------------------------------------ *
+ * "How we chose these 10" funnel
+ * ------------------------------------------------------------------ */
+.howto { margin: 18px 0 0; }
+.funnel {
+    display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap;
+    padding: 6px 10px 10px;
+}
+.funnel-step {
+    flex: 1 1 0; min-width: 150px;
+    display: flex; flex-direction: column; gap: 8px;
+    background: var(--side-sub);
+    border: 1px solid var(--line);
+    border-radius: 14px; padding: 14px;
+}
+.funnel-head { display: flex; align-items: center; gap: 10px; }
+.funnel-step--final { background: var(--accent); border-color: var(--accent); }
+.funnel-badge {
+    width: 30px; height: 30px; flex: 0 0 30px;
+    border-radius: 9px;
+    background: var(--accent-soft); color: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Poppins", "Manrope", sans-serif;
+    font-weight: 700; font-size: 15px;
+}
+.funnel-step--final .funnel-badge { background: rgba(255,255,255,.2); color: #FFFFFF; }
+.funnel-text { min-width: 0; }
+.funnel-title { font-weight: 700; font-size: 14px; color: var(--ink); }
+.funnel-step--final .funnel-title { color: #FFFFFF; }
+.funnel-desc { font-size: 12px; color: var(--ink-2); margin-top: 3px; line-height: 1.4; }
+.funnel-step--final .funnel-desc { color: rgba(255,255,255,.9); }
+.funnel-ref {
+    margin-top: auto;
+    font-size: 10px; font-weight: 700; letter-spacing: .03em;
+    text-transform: uppercase; color: var(--muted); white-space: nowrap;
+}
+.funnel-arrow { align-self: center; color: var(--muted); font-size: 18px; font-weight: 700; }
+.howto-note {
+    font-size: 13px; line-height: 1.6; color: var(--ink-2);
+    margin: 6px 10px 12px; padding: 12px 14px;
+    background: var(--accent-soft); border-radius: 12px;
+}
+.howto-note b { color: var(--accent-ink); }
+
+/* ------------------------------------------------------------------ *
+ * Featured-count slider, compare dropdown, synthetic "sample" chip
+ * ------------------------------------------------------------------ */
+.n-slider { margin-top: 10px; padding: 0 4px; }
+.n-slider .dash-slider-rail { background-color: var(--line); }
+.n-slider .dash-slider-track { background-color: var(--accent); }
+.n-slider .dash-slider-thumb {
+    background: #FFFFFF; border-color: var(--accent);
+}
+.n-slider .dash-slider-thumb:hover,
+.n-slider .dash-slider-thumb:focus,
+.n-slider .dash-slider-thumb:active {
+    border-color: var(--accent-ink);
+    box-shadow: 0 0 0 4px rgba(14, 111, 106, .18);
+    outline: none;
+}
+.n-slider .dash-slider-mark { color: var(--side-muted); font-size: 11px; }
+
+.compare-wrap { padding: 6px 10px 12px; }
+
+/* Tab 3 period filter: From / To month pickers + a compact reset button. */
+.period-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 0 10px 14px;
+}
+/* From / To, each a Month + Year dropdown pair. */
+.period-group { flex: 1 1 220px; min-width: 190px; }
+.period-group .side-label { display: block; margin-bottom: 6px; }
+.period-pair { display: flex; gap: 8px; }
+.period-mo { flex: 1 1 60%; }
+.period-yr { flex: 1 1 40%; }
+.period-row .reset-btn { width: auto; margin-top: 0; flex: 0 0 auto; }
+
+.gl-chip {
+    display: inline-block; margin-left: 8px;
+    font-size: 10px; font-weight: 700; letter-spacing: .03em;
+    text-transform: uppercase; vertical-align: middle;
+    color: var(--ink-2); background: var(--side-sub);
+    border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px;
+}
+
+/* The compare card + its open dropdown menu must sit ABOVE the chart cards
+ * below (which raise themselves on hover via .card-lift transform). */
+.compare-card { position: relative; z-index: 100; }
+.menulayer { z-index: 4000 !important; }
+.dash-dropdown-content { z-index: 4000; }
+
+/* ------------------------------------------------------------------ *
+ * "How these numbers are calculated" (collapsible methodology)
+ * ------------------------------------------------------------------ */
+/* Inline "how it's measured" caption under each chart — reads together with
+ * the figure. A hairline above separates it from the plot without a heavy box. */
+.chart-note {
+    margin: 2px 6px 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px; line-height: 1.6; color: var(--ink-2);
+}
+.chart-note b { color: var(--accent-ink); font-weight: 700; }
 
 /* ------------------------------------------------------------------ *
  * Responsive
@@ -316,4 +451,7 @@ html, body {
     .side-foot { display: none; }
     .kpi-row { flex-direction: column; }
     .grid-2 { grid-template-columns: 1fr; }
+    .navtabs { flex-wrap: wrap; }
+    .funnel-step { flex-basis: 100%; }
+    .funnel-arrow { display: none; }
 }

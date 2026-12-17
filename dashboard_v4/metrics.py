@@ -14,18 +14,24 @@ Key definitions (plan section 6):
   * Wishlist ratio = SUM(wishlists_added) / SUM(purchases)
   * Growth / Demand score = percentile of growth% / wishlist ratio among candidates
   * Final score = (growth score + demand score) / 2
-  * Top 10    = 10 candidates with the highest final score
+  * Featured   = the top N candidates by final score (N chosen by the user)
+  * Revenue    = monthly purchases x price x (1 - discount), summed (derived here)
 """
 
 import numpy as np
 import pandas as pd
 
-MONTHS = ["2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03"]
-LAST3 = ("2026-01", "2026-02", "2026-03")
-PREV3 = ("2025-10", "2025-11", "2025-12")
-
 TRUST_SCORE = 80
 TRUST_REVIEWS = 1000
+
+
+def all_months(conn):
+    """Distinct months present in the data, oldest -> newest.
+
+    Read from the database (not hardcoded) so the dashboard adapts to whatever
+    history make_db.py generated — 12 months, 36 months, or any range."""
+    return [r[0] for r in conn.execute(
+        "SELECT DISTINCT month FROM Game_Country_Month ORDER BY month")]
 
 
 def review_label(pct):
@@ -51,11 +57,12 @@ def _pct(series):
     return series.rank(pct=True) * 100.0
 
 
-def compute(conn, genre="All", country="All"):
+def compute(conn, genre="All", country="All", n=10):
     """Return the full per-game frame with every metric + flag for the filter.
 
     genre:   genre_name or "All".
     country: country_id (int) or "All".
+    n:        how many games to feature (the top N candidates by final score).
     """
     conds, params = [], []
     if genre and genre != "All":
@@ -66,32 +73,44 @@ def compute(conn, genre="All", country="All"):
         params.append(int(country))
     where = ("WHERE " + " AND ".join(conds)) if conds else ""
 
+    # Growth = "now vs 6 months ago": the latest month's players against the
+    # month six months earlier (clamped if the history is shorter).
+    months = all_months(conn)
+    n_months = max(1, len(months))
+    cur_month = months[-1]
+    base_month = months[max(0, len(months) - 7)]
+
     sql = f"""
         SELECT g.game_id, g.game_name, ge.genre_name AS genre,
                g.price_usd, g.discount_pct, g.review_score_pct, g.total_reviews,
+               g.is_synthetic,
                SUM(m.players)        AS sum_players,
                SUM(m.playtime_hours) AS sum_hours,
                SUM(m.wishlists_added)AS sum_wish,
                SUM(m.purchases)      AS sum_purch,
-               SUM(CASE WHEN m.month IN {LAST3} THEN m.players ELSE 0 END) AS last3,
-               SUM(CASE WHEN m.month IN {PREV3} THEN m.players ELSE 0 END) AS prev3
+               SUM(CASE WHEN m.month = ? THEN m.players ELSE 0 END) AS cur_players,
+               SUM(CASE WHEN m.month = ? THEN m.players ELSE 0 END) AS base_players
         FROM Game g
         JOIN Genre ge ON ge.genre_id = g.genre_id
         JOIN Game_Country_Month m ON m.game_id = g.game_id
         {where}
         GROUP BY g.game_id
     """
-    df = pd.read_sql(sql, conn, params=params)
+    df = pd.read_sql(sql, conn, params=[cur_month, base_month] + params)
 
     # Raw derived values.
-    df["avg_players"] = df["sum_players"] / len(MONTHS)
+    df["avg_players"] = df["sum_players"] / n_months
     df["hours_per_player"] = np.where(df["sum_players"] > 0,
                                       df["sum_hours"] / df["sum_players"], 0.0)
-    df["growth_pct"] = np.where(df["prev3"] > 0,
-                                (df["last3"] - df["prev3"]) / df["prev3"] * 100.0, 0.0)
+    df["growth_pct"] = np.where(df["base_players"] > 0,
+                                (df["cur_players"] - df["base_players"])
+                                / df["base_players"] * 100.0, 0.0)
     df["wishlist_ratio"] = np.where(df["sum_purch"] > 0,
                                     df["sum_wish"] / df["sum_purch"],
                                     df["sum_wish"].astype(float))
+    # Revenue derived from purchases and the store price (no stored revenue).
+    df["revenue_total"] = (df["sum_purch"] * df["price_usd"]
+                           * (1.0 - df["discount_pct"] / 100.0))
     df["review_label"] = df["review_score_pct"].apply(review_label)
     df["trusted"] = (df["review_score_pct"] >= TRUST_SCORE) & (df["total_reviews"] >= TRUST_REVIEWS)
     df["on_sale"] = df["discount_pct"] > 0
@@ -114,10 +133,10 @@ def compute(conn, genre="All", country="All"):
     df.loc[cmask, "demand_score"] = _pct(df.loc[cmask, "wishlist_ratio"])
     df.loc[cmask, "final_score"] = (df.loc[cmask, "growth_score"] + df.loc[cmask, "demand_score"]) / 2.0
 
-    # Top 10 candidates by final score.
-    df["top10"] = False
-    top = df[cmask].sort_values("final_score", ascending=False).head(10)
-    df.loc[top.index, "top10"] = True
+    # The featured set: the top N candidates by final score.
+    df["featured"] = False
+    top = df[cmask].sort_values("final_score", ascending=False).head(int(n))
+    df.loc[top.index, "featured"] = True
     return df
 
 
@@ -125,16 +144,17 @@ def compute(conn, genre="All", country="All"):
 def card_counts(frame):
     n_trusted = int(frame["trusted"].sum())
     n_candidate = int(frame["candidate"].sum())
-    n_featured = int(frame["top10"].sum())
+    n_featured = int(frame["featured"].sum())
     return n_trusted, n_candidate, n_featured
 
 
-def top10_table(frame):
+def featured_table(frame):
     """The featured games, highest final score first."""
     cols = ["game_id", "game_name", "genre", "price_usd", "discount_pct",
             "review_score_pct", "growth_pct", "wishlist_ratio",
-            "growth_score", "demand_score", "final_score", "on_sale"]
-    return (frame[frame["top10"]].sort_values("final_score", ascending=False)[cols]
+            "growth_score", "demand_score", "final_score", "on_sale",
+            "is_synthetic"]
+    return (frame[frame["featured"]].sort_values("final_score", ascending=False)[cols]
             .reset_index(drop=True))
 
 
@@ -164,7 +184,7 @@ def review_quality_counts(frame):
 def scatter_trusted(frame):
     """Trusted games with their player/hours percentiles and flags."""
     cols = ["game_name", "genre", "players_pct", "hours_pct",
-            "candidate", "top10"]
+            "candidate", "featured"]
     return frame[frame["trusted"]][cols].reset_index(drop=True)
 
 
@@ -172,7 +192,93 @@ def top_candidates_by(frame, col, n=15):
     """Top n candidates by a column (growth_pct or wishlist_ratio)."""
     c = frame[frame["candidate"]].copy()
     return (c.sort_values(col, ascending=False).head(n)
-            [["game_name", col, "top10", "on_sale"]].reset_index(drop=True))
+            [["game_name", col, "featured", "on_sale"]].reset_index(drop=True))
+
+
+def monthly_series(conn, game_ids, country="All"):
+    """Per game, per month: players and derived revenue, over all MONTHS.
+
+    Used by Tab 3's player-growth and revenue line charts.  Revenue =
+    purchases x price x (1 - discount).  country: country_id or "All".
+    """
+    empty = pd.DataFrame(columns=["game_id", "game_name", "month", "players",
+                                  "new_players", "revenue", "new_revenue",
+                                  "players_growth_pct", "revenue_growth_pct"])
+    ids = [int(i) for i in game_ids]
+    if not ids:
+        return empty
+    marks = ",".join("?" * len(ids))
+    params = list(ids)
+    country_clause = ""
+    if country not in (None, "All"):
+        country_clause = "AND m.country_id = ?"
+        params.append(int(country))
+    df = pd.read_sql(
+        f"""SELECT m.game_id, g.game_name, m.month,
+                   SUM(m.players)   AS players,
+                   SUM(m.purchases) AS purchases,
+                   g.price_usd, g.discount_pct
+            FROM Game_Country_Month m
+            JOIN Game g ON g.game_id = m.game_id
+            WHERE m.game_id IN ({marks}) {country_clause}
+            GROUP BY m.game_id, m.month""",
+        conn, params=params)
+    if df.empty:
+        return empty
+    df["revenue"] = df["purchases"] * df["price_usd"] * (1.0 - df["discount_pct"] / 100.0)
+    # Keep month order stable, then derive NET NEW players month-over-month
+    # (players[m] - players[m-1]); the first month per game is NaN (no prior).
+    df["month"] = pd.Categorical(df["month"], categories=all_months(conn), ordered=True)
+    df = df.sort_values(["game_name", "month"]).reset_index(drop=True)
+    df["new_players"] = df.groupby("game_name", observed=True)["players"].diff()
+    # Revenue GROWTH: change in revenue vs the previous month (this - last).
+    # Positive = this month beat last month; negative = it fell back. The first
+    # month per game is NaN (no prior month), same as new_players.
+    df["new_revenue"] = df.groupby("game_name", observed=True)["revenue"].diff()
+    # Month-over-month % growth — scale-free, so games of any size compare on one
+    # axis (Tab 3). First month per game is NaN; divide-by-zero becomes NaN too.
+    g = df.groupby("game_name", observed=True)
+    df["players_growth_pct"] = (g["players"].pct_change() * 100.0
+                                ).replace([np.inf, -np.inf], np.nan)
+    df["revenue_growth_pct"] = (g["revenue"].pct_change() * 100.0
+                                ).replace([np.inf, -np.inf], np.nan)
+    return df
+
+
+SCORECARD_COLS = ["Rating", "Players", "Revenue", "Growth", "Demand"]
+
+
+def placement_scorecard(frame):
+    """For the featured games, the REAL figure per ordering criterion (so the
+    scorecard reads as plain numbers: rating %, players, revenue, growth %,
+    wishlist ratio).
+
+    Rows are sorted by a 'placement' score — the mean percentile across Rating,
+    Revenue, Growth and Demand (not Players, since a small player base is the
+    whole point). The percentile is used only to order the rows; it is never
+    shown. The top row is the recommended first slot on the home page.
+    """
+    f = frame[frame["featured"]].copy()
+    if f.empty:
+        return pd.DataFrame(columns=["game_name"] + SCORECARD_COLS + ["placement"])
+
+    # Real values shown in each cell.
+    f["Rating"] = f["review_score_pct"]
+    f["Players"] = f["avg_players"]
+    f["Revenue"] = f["revenue_total"]
+    f["Growth"] = f["growth_pct"]
+    f["Demand"] = f["wishlist_ratio"]
+
+    # Ordering only: percentile (0–100) within the featured set, averaged over
+    # the four banner criteria. Higher = stronger all-round -> nearer the top.
+    def pct(s):
+        return (s.rank(pct=True) * 100.0) if len(s) > 1 else s * 0 + 100.0
+
+    f["placement"] = pd.concat(
+        [pct(f["Rating"]), pct(f["Revenue"]), pct(f["Growth"]), pct(f["Demand"])],
+        axis=1).mean(axis=1)
+    cols = ["game_name"] + SCORECARD_COLS + ["placement"]
+    return f.sort_values("placement", ascending=False)[cols].reset_index(drop=True)
 
 
 def map_data(conn, top_ids):
