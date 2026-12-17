@@ -26,9 +26,6 @@ python app.py          # serves the dashboard
 
 Then open <http://127.0.0.1:8054> in your browser.
 
-See **[`dashboard/README.md`](dashboard/README.md)** for the full chart guide,
-the database schema and how each metric is calculated.
-
 ---
 
 The earlier retro-arcade version is kept for reference in
