@@ -165,15 +165,29 @@ def fig_reviews(counts, n_trusted):
     well_rated = counts["label"].isin(("Overwhelmingly Positive", "Very Positive"))
     few_but_rated = int(counts.loc[well_rated, "few"].sum())
 
+    # Per-band positive-review range, so each column's hover shows the real
+    # criteria for THAT label (e.g. Overwhelmingly Positive = 95–100%), instead
+    # of "80%+" for every band.
+    _ranges = {
+        "Overwhelmingly Positive": "95–100% positive",
+        "Very Positive": "80–94% positive",
+        "Mostly Positive": "70–79% positive",
+        "Mixed": "40–69% positive",
+        "Negative": "under 40% positive",
+    }
+    cdata = [_ranges.get(l, "") for l in counts["label"]]
+
     fig = go.Figure()
     fig.add_bar(x=counts["label"], y=counts["trusted"], name="Ready to feature",
-                marker_color=BLUE,
+                marker_color=BLUE, customdata=cdata,
                 text=[v if v else "" for v in counts["trusted"]],
                 textposition="outside",
-                hovertemplate="%{x}<br>%{y} games — 80%+ and 1,000+ reviews<extra></extra>")
+                hovertemplate="%{x} (%{customdata})<br>"
+                              "%{y} games — ready to feature (also 1,000+ reviews)<extra></extra>")
     fig.add_bar(x=counts["label"], y=counts["few"], name="Not enough score or reviews",
-                marker_color=GREY,
-                hovertemplate="%{x}<br>%{y} games — not safe to feature yet<extra></extra>")
+                marker_color=GREY, customdata=cdata,
+                hovertemplate="%{x} (%{customdata})<br>"
+                              "%{y} games — not ready to feature yet<extra></extra>")
 
     take = (f"{n_trusted} pass both rules; {few_but_rated} more are "
             f"well-rated but short on reviews.")

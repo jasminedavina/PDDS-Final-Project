@@ -32,6 +32,10 @@ with sqlite3.connect(DB) as _conn:
         "SELECT country_id, country_name FROM Country").fetchall())
     ISO_TO_ID = dict(_conn.execute(
         "SELECT iso3, country_id FROM Country").fetchall())
+    # game_id -> name, so the compare tab can name a game that drops out of the
+    # featured list when the filter changes.
+    GAME_NAME = dict(_conn.execute(
+        "SELECT game_id, game_name FROM Game").fetchall())
     # Every month present in the data ("YYYY-MM", oldest -> newest). Drives the
     # Tab 3 period filter; "YYYY-MM" strings sort chronologically as-is.
     MONTHS = metrics.all_months(_conn)
@@ -359,6 +363,9 @@ tab_order = html.Div(id="pane-order", className="tab-pane",
             dcc.Dropdown(id="compare-dd", className="filter-dd", multi=True,
                          placeholder="Select featured games to compare…"),
         ]),
+        # Shown when a filter change drops games that are no longer featured, so
+        # the user isn't confused about why a line disappeared.
+        html.Div(id="compare-note", className="compare-note"),
         # Period filter: separate Month + Year dropdowns for the start and end
         # of the window. The Month list is clamped per year (see callbacks), so
         # a month with no data can't be selected.
@@ -474,6 +481,7 @@ def _n_label(n):
     Output("heatmap", "figure"),
     Output("compare-dd", "options"), Output("compare-dd", "value"),
     Output("page-title", "children"), Output("list-title", "children"),
+    Output("compare-note", "children"),
     Input("genre-dd", "value"), Input("country-dd", "value"),
     Input("n-featured", "value"), State("compare-dd", "value"))
 def update(genre, country, n, compare_sel):
@@ -511,6 +519,18 @@ def update(genre, country, n, compare_sel):
     else:
         default = top3
 
+    # If the filter change dropped games the user was comparing, say which ones
+    # and why, so a disappearing line isn't mistaken for missing data.
+    dropped = [v for v in (compare_sel or []) if v not in option_vals]
+    if dropped:
+        names = ", ".join(GAME_NAME.get(v, "a game") for v in dropped)
+        verb = "aren’t" if len(dropped) > 1 else "isn’t"
+        compare_note = (f"{names} {verb} in the featured list for this filter, "
+                        f"so {'they were' if len(dropped) > 1 else 'it was'} "
+                        "removed from the comparison.")
+    else:
+        compare_note = ""
+
     # Big number + a muted "/ base" so the three cards read as a funnel:
     # trusted  →  candidates (of trusted)  →  featured (of candidates).
     trusted_val = f"{n_trusted}"
@@ -529,7 +549,7 @@ def update(genre, country, n, compare_sel):
 
     return (trusted_val, candidate_val, featured_val,
             answer, c1, c2, c3, c4, heat, options, default,
-            page_title, list_title)
+            page_title, list_title, compare_note)
 
 
 # --- Tab 3 time-series: react to the compare selection, country + period -----

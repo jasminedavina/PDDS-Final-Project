@@ -135,6 +135,20 @@ html, body {
 }
 .filter-dd .dash-dropdown-trigger:hover { border-color: var(--accent); }
 .filter-dd .dash-dropdown-value { color: var(--ink); }
+
+/* Note shown when a compared game drops out of the featured list on a filter
+   change. Hidden entirely when the callback sends an empty string. */
+.compare-note {
+    margin: 10px 2px 0;
+    padding: 8px 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #8A5A17;
+    background: #FBF3E3;
+    border: 1px solid #F0DDB5;
+    border-radius: 8px;
+}
+.compare-note:empty { display: none; }
 .dash-dropdown-options {
     border-radius: var(--r-ctrl);
     box-shadow: 0 8px 24px rgba(40, 44, 90, 0.12);
