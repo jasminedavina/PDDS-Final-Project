@@ -58,7 +58,7 @@ def _uniq(names):
     return out
 
 
-def _featured_legend(fig, dark="Featured (your pick)",
+def _featured_legend(fig, dark="Featured game",
                      light="Strong candidate, not picked"):
     """Add two legend-only swatches so the dark/light bars are explained.
 
@@ -265,7 +265,7 @@ def fig_growth(cand, n=15):
         showlegend=False))
     _featured_legend(fig)
     fig = _layout(fig, "Player growth over the last 6 months",
-                  "15 fastest-growing candidates; dark = featured.",
+                  "15 fastest-growing candidates.",
                   height=520, legend=True)
     lo = min(0.0, float(d["growth_pct"].min())) * 1.25
     hi = max(0.0, float(d["growth_pct"].max())) * 1.30
@@ -292,7 +292,7 @@ def fig_demand(cand, n=15):
         hovertext=d["game_name"], hoverinfo="text", showlegend=False))
     _featured_legend(fig)
     fig = _layout(fig, "People waiting to buy, per buyer",
-                  "15 highest-demand candidates; dark = featured.",
+                  "15 highest-demand candidates",
                   height=520, legend=True)
     # Extra right-hand room so the end-of-bar labels (e.g. "9.0  · on sale")
     # on the longest bars are not clipped at the plot edge.
@@ -482,7 +482,7 @@ def fig_scorecard(sc):
         textfont=dict(size=12, color=INK),
         hovertemplate="%{y}<br>%{x}: %{text}<extra></extra>"))
     fig = _layout(fig, "Scorecard: order for the home-page banner",
-                  "Ranked top = first banner slot; darker = stronger.",
+                  "Ranked top = first banner slot | darker = stronger.",
                   height=max(320, 96 + 32 * len(names)))
     fig.update_yaxes(autorange="reversed")
     fig.update_xaxes(side="top")
