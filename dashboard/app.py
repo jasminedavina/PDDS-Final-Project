@@ -158,9 +158,11 @@ def build_game_list(top, note=""):
 # --- sidebar (the "control panel") ------------------------------------------
 sidebar = html.Div(className="sidebar", children=[
     html.Div(className="brand", children=[
-        html.Div([
+        html.Div(className="brand-text", children=[
             html.Div("PDDS Final Project", className="brand-name"),
-            html.Div("Steam home-page planner", className="brand-sub"),
+            html.Img(src=app.get_asset_url("steam-logo.png"),
+                     className="brand-logo", alt="Steam"),
+            html.Div("Home-page planner", className="brand-sub"),
         ]),
     ]),
 
