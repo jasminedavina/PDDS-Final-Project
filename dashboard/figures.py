@@ -488,7 +488,9 @@ def fig_scorecard(sc):
     (columns). Each cell shows the game's REAL figure; the colour shades each
     column by relative strength (darker = stronger than the other featured
     games). Rows are ordered so the top row is the recommended first slot."""
-    cols = ["Rating", "Players", "Revenue", "Growth", "Demand"]
+    # Players is intentionally omitted: it is not part of the ranking, and
+    # "darker = stronger" would be misleading here (fewer players is the goal).
+    cols = ["Rating", "Revenue", "Growth", "Demand"]
     if sc.empty:
         return _layout(go.Figure(), "Scorecard: order for the home-page banner",
                        "No featured games for this filter.", height=340)
@@ -517,7 +519,8 @@ def fig_scorecard(sc):
         textfont=dict(size=12, color=INK),
         hovertemplate="%{y}<br>%{x}: %{text}<extra></extra>"))
     fig = _layout(fig, "Scorecard: order for the home-page banner",
-                  "Ranked top = first banner slot | darker = stronger.",
+                  "Ranked by all-round strength on Rating, Revenue, Growth & Demand "
+                  "| top = first banner slot, darker = stronger.",
                   height=max(320, 96 + 32 * len(names)))
     fig.update_yaxes(autorange="reversed")
     fig.update_xaxes(side="top")

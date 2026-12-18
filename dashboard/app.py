@@ -296,11 +296,15 @@ tab_pick = html.Div(id="pane-pick", className="tab-pane", children=[
     # Placement scorecard — orders the featured list for the banner; it lives
     # with the answer so the "what to feature" and "in what order" live together.
     chart_card("heatmap",
-               "Each cell is the game's real figure — Rating (% positive), Players "
-               "(avg/month), Revenue, Growth (last 6 months) and Demand (people "
-               "waiting to buy per buyer). Darker = stronger than the other "
-               "featured games in that column. Banner order uses overall strength on "
-               "Rating, Revenue, Growth and Demand.",
+               "Each cell is the game's real figure — Rating (% positive), Revenue, "
+               "Growth (last 6 months) and Demand (people waiting to buy per buyer). "
+               "Darker = stronger than the other featured games in that column. "
+               "How the order is decided: among the featured games, each one is "
+               "scored 0–100 on these four measures (its rank versus the others on "
+               "that measure); those four scores are averaged, and the highest "
+               "average takes the top row — the first banner slot. Player counts "
+               "aren't ranked here — being under-played is the point — so they live "
+               "in the KPIs and the engagement chart instead.",
                extra="stack-gap"),
     howto,
 ])
