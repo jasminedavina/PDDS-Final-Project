@@ -372,7 +372,7 @@ def fig_map(map_df, selected_iso=None):
 
 # --- TAB 3: compare featured games over time --------------------------------
 def _series_lines(series, value_col, title, question, yaxis, money=False,
-                  zero_ref=False, pct=False, flag_free=False):
+                  zero_ref=False, pct=False, flag_free=False, ratio=False):
     """Shared builder for the two time-series: one coloured line per game.
 
     zero_ref=True (or pct=True) keeps the axis around 0 and draws a zero line,
@@ -398,7 +398,9 @@ def _series_lines(series, value_col, title, question, yaxis, money=False,
                 hovertemplate=(f"<b>{name}</b><br>Free-to-play — "
                                "no store revenue to track<extra></extra>"))
             continue
-        if pct:
+        if ratio:
+            fmt = "%{y:.1f}×"            # wishlists per sale, e.g. 3.1×
+        elif pct:
             fmt = "%{y:+.1f}%"           # signed percent, e.g. -3.2%
         elif money and zero_ref:
             fmt = "%{y:+$,.0f}"          # signed currency, e.g. -$5,000
@@ -421,7 +423,7 @@ def _series_lines(series, value_col, title, question, yaxis, money=False,
     signed = zero_ref or pct
     fig.update_yaxes(title=yaxis, rangemode=("normal" if signed else "tozero"),
                      tickprefix="$" if money else None,
-                     ticksuffix="%" if pct else None)
+                     ticksuffix=("%" if pct else "×" if ratio else None))
     if signed:
         fig.add_hline(y=0, line_color=SUB, line_width=1)
     return fig
@@ -437,6 +439,12 @@ def fig_revenue_series(series):
     return _series_lines(series, "revenue_growth_pct", "Revenue growth per month",
                          "Month-over-month growth | free-to-play titles flagged grey at 0.",
                          "Revenue growth vs. last month", pct=True, flag_free=True)
+
+
+def fig_demand_series(series):
+    return _series_lines(series, "demand_ratio", "Demand per month",
+                         "Wishlists added per sale each month | higher = more buyers waiting to buy.",
+                         "Wishlists per sale", ratio=True)
 
 
 def _big(v):

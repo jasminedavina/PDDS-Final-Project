@@ -347,8 +347,9 @@ tab_evidence = html.Div(id="pane-evidence", className="tab-pane",
                extra="stack-gap"),
     chart_card("c4",
                "Demand = how many people are waiting to buy for each one who "
-               "already has (wishlist adds ÷ sales). “9×” means 9 people have "
-               "wishlisted it for every 1 who bought it. "
+               "already has (wishlist adds ÷ sales), measured over the last "
+               "6 months so it tracks recent momentum like Growth. “9×” means "
+               "9 people wishlisted it for every 1 who bought it in that window. "
                "The Demand score ranks each candidate 0–100 on this. "
                "Why only some games? Only candidates that passed Charts 1–2 are "
                "ranked here, and just the top 15 by demand are shown.",
@@ -365,8 +366,9 @@ tab_order = html.Div(id="pane-order", className="tab-pane",
     html.Div(className="card compare-card", children=[
         html.Div(className="list-head", children=[
             html.H2("Compare featured games", className="card-title"),
-            html.P("Pick games to compare their month-over-month player- and "
-                   "revenue-growth rates (as %, so any size compares fairly). ",
+            html.P("Pick games to compare, month by month, their player growth, "
+                   "revenue growth and buyer demand (wishlists per sale) — each "
+                   "size-fair, so any game compares to any other. ",
                    className="card-sub"),
         ]),
         html.Div(className="compare-wrap", children=[
@@ -414,6 +416,12 @@ tab_order = html.Div(id="pane-order", className="tab-pane",
                "Player growth = month-over-month % change in active players "
                "((this − last) ÷ last). Shown as a rate so games of any size compare "
                "on one axis; below 0 means the player base shrank that month.",
+               extra="stack-gap"),
+    chart_card("ts-demand",
+               "Demand = wishlists added per sale that month (wishlist adds ÷ purchases). "
+               "“3×” means 3 people wishlisted the game that month for every 1 who bought "
+               "it — higher means more buyers waiting. A month with no sales is left blank. "
+               "This is the monthly view of the same demand measure the Evidence tab scores.",
                extra="stack-gap"),
     chart_card("ts-revenue",
                "Revenue growth = month-over-month % change in revenue, where "
@@ -588,6 +596,7 @@ def clear_compare_note(value, last_set):
 
 # --- Tab 3 time-series: react to the compare selection, country + period -----
 @app.callback(Output("ts-players", "figure"), Output("ts-revenue", "figure"),
+              Output("ts-demand", "figure"),
               Input("compare-dd", "value"), Input("country-dd", "value"),
               Input("from-month", "value"), Input("from-year", "value"),
               Input("to-month", "value"), Input("to-year", "value"))
@@ -608,7 +617,9 @@ def update_series(selected, country, fm, fy, tm, ty):
     if not series.empty:
         m = series["month"].astype(str)
         series = series[(m >= frm) & (m <= to)]
-    return figures.fig_players_series(series), figures.fig_revenue_series(series)
+    return (figures.fig_players_series(series),
+            figures.fig_revenue_series(series),
+            figures.fig_demand_series(series))
 
 
 # --- clamp the Month list to the selected Year, for From and To ------------

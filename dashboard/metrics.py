@@ -11,7 +11,7 @@ Key definitions (plan section 6):
   * Candidate = trusted AND hours-per-player pct >= 50 AND players pct < 50
                 (percentiles among trusted games in the current filter)
   * Growth %  = (players last 3 months - prev 3 months) / prev 3 months * 100
-  * Wishlist ratio = SUM(wishlists_added) / SUM(purchases)
+  * Wishlist ratio = SUM(wishlists_added) / SUM(purchases) over the last 6 months
   * Growth / Demand score = percentile of growth% / wishlist ratio among candidates
   * Final score = (growth score + demand score) / 2
   * Featured   = the top N candidates by final score (N chosen by the user)
@@ -79,6 +79,10 @@ def compute(conn, genre="All", country="All", n=10):
     n_months = max(1, len(months))
     cur_month = months[-1]
     base_month = months[max(0, len(months) - 7)]
+    # Demand uses the SAME recency idea as Growth: the wishlist-to-sales ratio
+    # over the last 6 months only (not the game's whole history), so both scores
+    # describe recent momentum. recent_start is the earliest of those 6 months.
+    recent_start = months[max(0, len(months) - 6)]
 
     sql = f"""
         SELECT g.game_id, g.game_name, ge.genre_name AS genre,
@@ -86,7 +90,10 @@ def compute(conn, genre="All", country="All", n=10):
                g.is_synthetic,
                SUM(m.players)        AS sum_players,
                SUM(m.playtime_hours) AS sum_hours,
-               SUM(m.wishlists_added)AS sum_wish,
+               SUM(CASE WHEN m.month >= ? THEN m.wishlists_added ELSE 0 END)
+                                     AS recent_wish,
+               SUM(CASE WHEN m.month >= ? THEN m.purchases ELSE 0 END)
+                                     AS recent_purch,
                SUM(m.purchases)      AS sum_purch,
                SUM(CASE WHEN m.month = ? THEN m.players ELSE 0 END) AS cur_players,
                SUM(CASE WHEN m.month = ? THEN m.players ELSE 0 END) AS base_players
@@ -96,7 +103,9 @@ def compute(conn, genre="All", country="All", n=10):
         {where}
         GROUP BY g.game_id
     """
-    df = pd.read_sql(sql, conn, params=[cur_month, base_month] + params)
+    df = pd.read_sql(sql, conn,
+                     params=[recent_start, recent_start, cur_month, base_month]
+                     + params)
 
     # Raw derived values.
     df["avg_players"] = df["sum_players"] / n_months
@@ -105,9 +114,11 @@ def compute(conn, genre="All", country="All", n=10):
     df["growth_pct"] = np.where(df["base_players"] > 0,
                                 (df["cur_players"] - df["base_players"])
                                 / df["base_players"] * 100.0, 0.0)
-    df["wishlist_ratio"] = np.where(df["sum_purch"] > 0,
-                                    df["sum_wish"] / df["sum_purch"],
-                                    df["sum_wish"].astype(float))
+    # Demand = wishlists-to-sales over the LAST 6 MONTHS (recent momentum), to
+    # match the Growth window; a game's whole-history total is no longer used.
+    df["wishlist_ratio"] = np.where(df["recent_purch"] > 0,
+                                    df["recent_wish"] / df["recent_purch"],
+                                    df["recent_wish"].astype(float))
     # Revenue derived from purchases and the store price (no stored revenue).
     df["revenue_total"] = (df["sum_purch"] * df["price_usd"]
                            * (1.0 - df["discount_pct"] / 100.0))
@@ -207,7 +218,8 @@ def monthly_series(conn, game_ids, country="All"):
     """
     empty = pd.DataFrame(columns=["game_id", "game_name", "month", "players",
                                   "new_players", "revenue", "new_revenue",
-                                  "players_growth_pct", "revenue_growth_pct"])
+                                  "players_growth_pct", "revenue_growth_pct",
+                                  "wishlists", "demand_ratio"])
     ids = [int(i) for i in game_ids]
     if not ids:
         return empty
@@ -219,8 +231,9 @@ def monthly_series(conn, game_ids, country="All"):
         params.append(int(country))
     df = pd.read_sql(
         f"""SELECT m.game_id, g.game_name, m.month,
-                   SUM(m.players)   AS players,
-                   SUM(m.purchases) AS purchases,
+                   SUM(m.players)        AS players,
+                   SUM(m.purchases)      AS purchases,
+                   SUM(m.wishlists_added) AS wishlists,
                    g.price_usd, g.discount_pct
             FROM Game_Country_Month m
             JOIN Game g ON g.game_id = m.game_id
@@ -230,6 +243,10 @@ def monthly_series(conn, game_ids, country="All"):
     if df.empty:
         return empty
     df["revenue"] = df["purchases"] * df["price_usd"] * (1.0 - df["discount_pct"] / 100.0)
+    # Demand that month = wishlists added per sale (level, not a growth rate); a
+    # month with no sales is undefined (NaN), so the line simply breaks there.
+    df["demand_ratio"] = np.where(df["purchases"] > 0,
+                                  df["wishlists"] / df["purchases"], np.nan)
     # Keep month order stable, then derive NET NEW players month-over-month
     # (players[m] - players[m-1]); the first month per game is NaN (no prior).
     df["month"] = pd.Categorical(df["month"], categories=all_months(conn), ordered=True)
