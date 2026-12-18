@@ -371,13 +371,15 @@ def fig_map(map_df, selected_iso=None):
 
 # --- TAB 3: compare featured games over time --------------------------------
 def _series_lines(series, value_col, title, question, yaxis, money=False,
-                  zero_ref=False, pct=False, flag_free=False):
+                  zero_ref=False, pct=False, flag_free=False,
+                  raw_col=None, raw_tmpl=""):
     """Shared builder for the two time-series: one coloured line per game.
 
     zero_ref=True (or pct=True) keeps the axis around 0 and draws a zero line,
     for a signed measure that can go negative. pct=True formats as a percentage
     (month-over-month growth rate), which is scale-free so games of any size sit
-    comparably on one axis."""
+    comparably on one axis.  raw_col + raw_tmpl add the underlying raw change to
+    the hover alongside the plotted value (e.g. '+1,234 players')."""
     fig = go.Figure()
     if series.empty:
         return _layout(fig, title, "Pick games above to compare them here.",
@@ -407,11 +409,19 @@ def _series_lines(series, value_col, title, question, yaxis, money=False,
             fmt = "%{y:+,.0f}"
         else:
             fmt = "%{y:,.0f}"
+        # Hover shows the plotted value and, when a raw column is given, the
+        # underlying raw change alongside it (e.g. "+5.2%  ·  +1,234 players").
+        hov = f"<b>{name}</b><br>%{{x}}<br>{fmt}"
+        cdata = None
+        if raw_col:
+            hov += f"  ·  {raw_tmpl}"
+            cdata = g[raw_col]
         fig.add_scatter(
             x=g["month"].astype(str), y=g[value_col], mode="lines+markers",
             name=_short(name, 22), line=dict(color=col, width=2.6),
             marker=dict(size=5, color=col), connectgaps=False,
-            hovertemplate=f"<b>{name}</b><br>%{{x}}<br>{fmt}<extra></extra>")
+            customdata=cdata,
+            hovertemplate=hov + "<extra></extra>")
     fig = _layout(fig, title, question, height=400, legend=True)
     fig.update_layout(
         legend=dict(orientation="h", y=-0.26, x=0, yanchor="top", font=dict(size=11)),
@@ -429,19 +439,25 @@ def _series_lines(series, value_col, title, question, yaxis, money=False,
 def fig_players_series(series):
     return _series_lines(series, "players_growth_pct", "Player growth per month",
                          "Month-over-month player growth | compare the pattern at any size.",
-                         "Player growth vs. last month", pct=True)
+                         "Player growth vs. last month", pct=True,
+                         raw_col="new_players",
+                         raw_tmpl="%{customdata:+,.0f} players")
 
 
 def fig_revenue_series(series):
     return _series_lines(series, "revenue_growth_pct", "Revenue growth per month",
                          "Month-over-month growth | free-to-play titles flagged grey at 0.",
-                         "Revenue growth vs. last month", pct=True, flag_free=True)
+                         "Revenue growth vs. last month", pct=True, flag_free=True,
+                         raw_col="new_revenue",
+                         raw_tmpl="%{customdata:+$,.0f}")
 
 
 def fig_demand_series(series):
     return _series_lines(series, "wishlist_growth_pct", "Demand growth per month",
                          "Month-over-month % change in wishlist adds | above 0 = more buyers lining up.",
-                         "Wishlist growth vs. last month", pct=True)
+                         "Wishlist growth vs. last month", pct=True,
+                         raw_col="new_wishlists",
+                         raw_tmpl="%{customdata:+,.0f} wishlists")
 
 
 def _big(v):

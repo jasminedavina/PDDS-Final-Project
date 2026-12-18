@@ -219,7 +219,8 @@ def monthly_series(conn, game_ids, country="All"):
     empty = pd.DataFrame(columns=["game_id", "game_name", "month", "players",
                                   "new_players", "revenue", "new_revenue",
                                   "players_growth_pct", "revenue_growth_pct",
-                                  "wishlists", "wishlist_growth_pct"])
+                                  "wishlists", "wishlist_growth_pct",
+                                  "new_wishlists"])
     ids = [int(i) for i in game_ids]
     if not ids:
         return empty
@@ -261,8 +262,10 @@ def monthly_series(conn, game_ids, country="All"):
                                 ).replace([np.inf, -np.inf], np.nan)
     # Demand path: month-over-month % change in wishlists added, so the line
     # rises when more people are lining up to buy and falls when fewer are.
+    # new_wishlists is the raw change (this - last), shown alongside % on hover.
     df["wishlist_growth_pct"] = (g["wishlists"].pct_change() * 100.0
                                  ).replace([np.inf, -np.inf], np.nan)
+    df["new_wishlists"] = g["wishlists"].diff()
     return df
 
 
