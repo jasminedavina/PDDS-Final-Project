@@ -452,6 +452,10 @@ html, body {
  * ------------------------------------------------------------------ */
 /* Inline "how it's measured" caption under each chart — reads together with
  * the figure. A hairline above separates it from the plot without a heavy box. */
+/* Inner padding so a chart's title aligns with the card/section titles above
+ * it (which sit ~10px in) rather than hugging the card's left edge. */
+.chart-graph { padding: 0 10px; }
+
 .chart-note {
     margin: 2px 6px 4px;
     padding-top: 12px;

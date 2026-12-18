@@ -267,7 +267,11 @@ howto = html.Div(className="card howto", children=[
 def chart_card(graph_id, note, extra=""):
     cls = "card card-lift" + (f" {extra}" if extra else "")
     return html.Div(className=cls, children=[
-        dcc.Graph(id=graph_id, config={"displaylogo": False}),
+        # Pad the graph so its title lines up with the card/section titles above
+        # it, instead of bleeding to the card's left edge.
+        html.Div(className="chart-graph", children=[
+            dcc.Graph(id=graph_id, config={"displaylogo": False}),
+        ]),
         html.P([html.B("How it's measured: "), note], className="chart-note"),
     ])
 
