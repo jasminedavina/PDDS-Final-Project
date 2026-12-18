@@ -13,3 +13,6 @@ __pycache__/
 dashboard_v2/
 dashboard_v3/
 dashboard_v4/
+
+# Group chart-split materials kept locally only
+group-chart-split/
