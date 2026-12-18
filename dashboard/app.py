@@ -72,7 +72,7 @@ FONTS = [
 ]
 
 app = dash.Dash(__name__, external_stylesheets=FONTS)
-app.title = "Steam Home Page Dashboard"
+app.title = "Steam Homepage Planner Dashboard"
 
 # The underlying Flask server, exposed for production WSGI servers (gunicorn):
 #   gunicorn app:server
@@ -386,10 +386,8 @@ main = html.Div(className="main", children=[
         html.Div([
             html.H1("Which games should we feature next month?",
                     id="page-title", className="page-title"),
-            html.P("A home-page planner dashboard that features well-reviewed "
-                   "games that keep players engaged but that few people play — "
-                   "ranked by how fast they are growing and how many people are "
-                   "waiting to buy them.",
+            html.P("Well-reviewed, engaging games that few people play — "
+                   "ranked by growth and buyer demand.",
                    className="page-sub"),
         ]),
         html.Div(className="head-badges", children=[
@@ -487,14 +485,18 @@ def update(genre, country, n):
     # Dynamic headlines that name the actual number of games being featured, so
     # the page title and the list title stay in step with the N slider (and with
     # how many slots could really be filled). Singular when only one game.
+    # Name the scope in the headline: worldwide when no country filter is set,
+    # otherwise the selected country (so the question tracks the Region filter).
+    where = ("worldwide" if country in (None, "All")
+             else f"in {COUNTRY_NAME.get(int(country), 'this country')}")
     if n_featured == 0:
         # No games qualify — drop the "0" and stay generic; the real count is
         # already visible in the KPI and the note below.
-        page_title = "Which games should we feature next month?"
+        page_title = f"Which games should we feature next month {where}?"
         list_title = "No games match this filter yet"
     else:
         noun = "game" if n_featured == 1 else "games"
-        page_title = f"Which {n_featured} {noun} should we feature next month?"
+        page_title = f"Which {n_featured} {noun} should we feature next month {where}?"
         this_these = "this" if n_featured == 1 else "these"
         list_title = f"Feature {this_these} {n_featured} {noun} in next month's banner"
 
