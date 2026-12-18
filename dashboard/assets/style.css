@@ -342,6 +342,36 @@ html, body {
 }
 .gl-empty-msg { padding: 28px; text-align: center; color: var(--muted); }
 
+/* Hover affordance on the Growth / Waiting-to-buy cells (sparkline preview). */
+.gl-hov { cursor: pointer; }
+.gl-hov:hover { text-decoration: underline dotted var(--accent); text-underline-offset: 3px; }
+
+/* Floating sparkline card that follows the cursor (positioned by hover.js). */
+.hover-card {
+    position: fixed; left: 0; top: 0; z-index: 9999;
+    display: none; pointer-events: none; width: 264px;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; box-shadow: 0 12px 30px rgba(31, 34, 60, .18);
+    padding: 10px 12px;
+}
+.hover-card.is-on { display: block; }
+.spark-name {
+    font-size: 12.5px; font-weight: 700; color: var(--ink); margin-bottom: 6px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.spark-img { display: block; width: 100%; height: auto; }
+.spark-legend {
+    display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap;
+    font-size: 11px; color: var(--muted); margin-top: 7px;
+}
+.spark-key {
+    width: 11px; height: 3px; border-radius: 2px;
+    display: inline-block; margin-right: 3px;
+}
+.spark-key--p { background: #4C78B5; }
+.spark-key--d { background: #C9798F; }
+.spark-foot { font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+
 /* minmax(0, 1fr) — not a bare 1fr — so the columns can shrink below the
  * charts' intrinsic width; otherwise the two side-by-side Plotly graphs push
  * this row wider than the full-width cards above and below it. */

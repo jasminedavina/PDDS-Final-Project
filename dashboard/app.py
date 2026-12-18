@@ -14,12 +14,17 @@ Run:  python app.py    (after make_db.py)
 
 import os
 import sqlite3
+import urllib.parse
 
 import dash
 from dash import dcc, html, Input, Output, State, ALL, ctx
 
 import figures
 import metrics
+
+# Sparkline colours mirror the pinned trend chart: player = blue, demand = rose.
+SPARK_PLAYER = "#4C78B5"
+SPARK_DEMAND = "#C9798F"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(HERE, "steam.db")
@@ -77,6 +82,28 @@ app.title = "Steam Homepage Planner Dashboard"
 # The underlying Flask server, exposed for production WSGI servers (gunicorn):
 #   gunicorn app:server
 server = app.server
+
+# Browser-tab favicon: Dash only auto-links assets/favicon.ico, so point an
+# explicit <link> at the square Steam logo SVG instead. get_asset_url keeps the
+# path correct under any deployment prefix.
+app.index_string = """<!DOCTYPE html>
+<html>
+    <head>
+        {%metas%}
+        <title>{%title%}</title>
+        <link rel="icon" type="image/png" href="__FAVICON__">
+        {%favicon%}
+        {%css%}
+    </head>
+    <body>
+        {%app_entry%}
+        <footer>
+            {%config%}
+            {%scripts%}
+            {%renderer%}
+        </footer>
+    </body>
+</html>""".replace("__FAVICON__", app.get_asset_url("steam-logo-square.png"))
 
 
 def kpi(idv, icon, label, sub="", tone="plain", jump=""):
@@ -160,8 +187,10 @@ def build_game_list(top, note=""):
                              + [html.Span(f"{r.review_score_pct:.0f}%",
                                           className="gl-pct")],
                              className="gl-rating")),
-            html.Td(f"{r.growth_pct:+.0f}%", className="gl-metric"),
-            html.Td(f"{r.wishlist_ratio:.1f}× waiting", className="gl-metric"),
+            html.Td(f"{r.growth_pct:+.0f}%", className="gl-metric gl-hov",
+                    **{"data-game": str(int(r.game_id))}),
+            html.Td(f"{r.wishlist_ratio:.1f}× waiting", className="gl-metric gl-hov",
+                    **{"data-game": str(int(r.game_id))}),
         ]))
 
     out = []
@@ -169,6 +198,68 @@ def build_game_list(top, note=""):
         out.append(html.Div(note, className="gl-note"))
     out.append(html.Table([head, html.Tbody(rows)], className="game-list"))
     return out
+
+
+# --- hover sparklines: a tiny player-vs-demand preview per featured game -----
+# Rendered as a lightweight inline SVG (no Plotly) so the hover tooltip is
+# instant. The cells carry data-game; a small assets/hover.js clones the
+# matching hidden node into a floating card that follows the cursor.
+def _sparkline_svg(player, demand, w=240, h=58, pad=6):
+    """Two-line sparkline (player growth, demand growth) as an SVG data URI."""
+    pts = [(p, q) for p, q in zip(player, demand) if p == p and q == q]  # drop NaN
+    if len(pts) < 2:
+        pts = [(0.0, 0.0), (0.0, 0.0)]
+    pa = [p for p, _ in pts]
+    pb = [q for _, q in pts]
+    lo = min(min(pa), min(pb), 0.0)
+    hi = max(max(pa), max(pb), 0.0)
+    if hi == lo:
+        hi = lo + 1.0
+    n = len(pts)
+
+    def px(i):
+        return pad + (w - 2 * pad) * (i / (n - 1))
+
+    def py(v):
+        return pad + (h - 2 * pad) * (1.0 - (v - lo) / (hi - lo))
+
+    def line(vals):
+        return " ".join(f"{px(i):.1f},{py(v):.1f}" for i, v in enumerate(vals))
+
+    zero = py(0.0)
+    svg = (
+        f"<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}' "
+        f"viewBox='0 0 {w} {h}'>"
+        f"<line x1='{pad}' y1='{zero:.1f}' x2='{w - pad}' y2='{zero:.1f}' "
+        f"stroke='#C9CBD8' stroke-width='1' stroke-dasharray='3 3'/>"
+        f"<polyline fill='none' stroke='{SPARK_PLAYER}' stroke-width='2' "
+        f"stroke-linejoin='round' points='{line(pa)}'/>"
+        f"<polyline fill='none' stroke='{SPARK_DEMAND}' stroke-width='2' "
+        f"stroke-linejoin='round' points='{line(pb)}'/>"
+        f"</svg>")
+    return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
+
+
+def build_spark_nodes(series, top):
+    """One hidden node per featured game (keyed by data-game) holding its
+    sparkline + a tiny legend, which hover.js copies into the floating card."""
+    nodes = []
+    for _, r in top.iterrows():
+        gid = int(r.game_id)
+        g = series[series["game_id"] == gid].sort_values("month")
+        uri = _sparkline_svg(g["players_growth_pct"].tolist(),
+                             g["wishlist_growth_pct"].tolist())
+        nodes.append(html.Div(className="spark-hidden", **{"data-game": str(gid)},
+                              children=[
+            html.Div(r.game_name, className="spark-name"),
+            html.Img(src=uri, className="spark-img", alt=""),
+            html.Div([
+                html.Span(className="spark-key spark-key--p"), "Player growth",
+                html.Span(className="spark-key spark-key--d"), "Demand growth",
+            ], className="spark-legend"),
+            html.Div("Month-over-month %", className="spark-foot"),
+        ]))
+    return nodes
 
 
 # --- sidebar (the "control panel") ------------------------------------------
@@ -414,7 +505,13 @@ main = html.Div(className="main", children=[
 ])
 
 
-app.layout = html.Div(className="app-shell", children=[sidebar, main])
+app.layout = html.Div(className="app-shell", children=[
+    sidebar, main,
+    # Hidden per-game sparklines (filled by the main callback) + the floating
+    # card that hover.js moves to the cursor when a Growth/Waiting cell is hovered.
+    html.Div(id="spark-store", style={"display": "none"}),
+    html.Div(id="hover-card", className="hover-card"),
+])
 
 
 # --- the Reset button clears the Region dropdown (the single source of truth
@@ -448,6 +545,7 @@ def _n_label(n):
     Output("answer-list", "children"), Output("c1", "figure"), Output("c2", "figure"),
     Output("heatmap", "figure"), Output("sel-game", "data"),
     Output("page-title", "children"), Output("list-title", "children"),
+    Output("spark-store", "children"),
     Input("genre-dd", "value"), Input("country-dd", "value"),
     Input("n-featured", "value"))
 def update(genre, country, n):
@@ -467,6 +565,10 @@ def update(genre, country, n):
         # The scorecard is fed the featured table directly: Growth (growth_pct),
         # Demand (wishlist_ratio) and Overall (final_score), already rank-ordered.
         heat = figures.fig_scorecard(top)
+        # Hover sparklines for the Growth/Waiting cells (featured games only).
+        fids = [int(g) for g in top["game_id"]] if not top.empty else []
+        spark_series = metrics.monthly_series(conn, fids, country)
+        sparks = build_spark_nodes(spark_series, top) if fids else []
     finally:
         conn.close()
 
@@ -502,7 +604,7 @@ def update(genre, country, n):
 
     return (trusted_val, candidate_val, featured_val,
             answer, c1, c2, heat, sel_default,
-            page_title, list_title)
+            page_title, list_title, sparks)
 
 
 # --- single-select tick: clicking a row's dot selects that one game ----------
