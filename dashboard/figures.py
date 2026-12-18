@@ -9,13 +9,13 @@ orange / grey, no legends except the Answer chart, plain words only (no
 import numpy as np
 import plotly.graph_objects as go
 
-# Palette — blue / pink on a warm beige canvas.  The BLUE*/ORANGE* names are
-# kept (they're referenced throughout) but now hold blues and pinks, so the
-# whole dashboard recolours from this one place.
+# Palette — blue / pink on a white canvas.  The BLUE*/ORANGE* names are kept
+# (they're referenced throughout) but now hold blues and pinks, so the whole
+# dashboard recolours from this one place.
 BLUE = "#425B9A"         # featured / important  (blue primary)
 BLUE_LT = "#76C0EC"      # second part of the Answer bars / candidates (light blue)
 BLUE_DK = "#2F4578"      # the final 10 picks, so they stand out from candidates
-GREY = "#A8AAB6"         # everything else (cool grey, reads on the beige canvas)
+GREY = "#A8AAB6"         # everything else (cool grey)
 AMBER = "#425B9A"        # accent (kept name): the "feature" corner highlight
 # Contrasting accent used ONLY in the scatter (chart 2), so the final 10 read
 # clearly against the blue candidates and the grey field.
@@ -26,9 +26,9 @@ LINE_COLORS = ["#425B9A", "#FF95A5", "#76C0EC", "#8A5BD6", "#2BA6A0",
                "#E0A53E", "#C94F7C", "#5A6472"]
 INK = "#1D1E2C"
 SUB = "#585A6E"
-GRID = "#EFE7CF"         # faint warm grid on the beige canvas
-AXIS = "#D9CFB2"         # soft warm axis lines
-CARD_BG = "#FFF6DC"      # match the (now beige) card background behind figures
+GRID = "#EDEEF4"         # faint cool grid on the white canvas
+AXIS = "#D6D7E2"         # soft cool axis lines
+CARD_BG = "#FFFFFF"      # match the white card background behind figures
 
 # One size for every axis across all charts, so the whole dashboard reads as one
 # system: TICK for tick labels, AXT for axis titles.
@@ -439,9 +439,9 @@ def fig_revenue_series(series):
 
 
 def fig_demand_series(series):
-    return _series_lines(series, "wishlist_growth_pct", "Demand growth per month",
-                         "Month-over-month change in wishlist adds | above 0 = more buyers lining up.",
-                         "Wishlist growth vs. last month", pct=True)
+    return _series_lines(series, "new_wishlists", "Demand per month",
+                         "Change in wishlists added vs. last month | above 0 = more buyers lining up.",
+                         "Change in wishlist adds", zero_ref=True)
 
 
 def _big(v):
@@ -495,7 +495,7 @@ def fig_scorecard(sc):
     # on every cell (a heatmap uses a single text colour).
     fig = go.Figure(go.Heatmap(
         z=znorm, x=cols, y=names,
-        colorscale=[[0, "#FFF6DC"], [0.5, "#C4DBF4"], [1, "#8FB3E6"]],
+        colorscale=[[0, "#F3F6FB"], [0.5, "#C4DBF4"], [1, "#8FB3E6"]],
         zmin=0, zmax=1, xgap=3, ygap=3, showscale=False,
         text=text, texttemplate="%{text}",
         textfont=dict(size=12, color=INK),

@@ -2,7 +2,7 @@
  * style.css — Home Page Dashboard (v4)
  *
  * Visual language modelled on a modern task-manager dashboard: a soft
- * tinted page, floating rounded beige panels, pill controls and badges,
+ * tinted page, floating rounded white panels, pill controls and badges,
  * and icon-led stat cards.  Colour is kept to a minimum on purpose — one
  * blue accent carries the emphasis, and only the final "Featured" stat
  * card is filled, so the eye lands on the payoff.
@@ -12,15 +12,15 @@
 
 :root {
     --page:        #E8EDF6;   /* soft blue-grey page              */
-    --card:        #FFF6DC;   /* floating panels (beige)          */
-    --line:        #ECE3C9;   /* hairline borders (warm)          */
+    --card:        #FFFFFF;   /* floating panels (white)          */
+    --line:        #E7E8F2;   /* hairline borders                 */
     --ink:         #1D1E2C;   /* primary text (soft near-navy)    */
     --ink-2:       #585A6E;   /* secondary text                   */
     --muted:       #9A9CB0;   /* hints, denominators              */
 
-    --side:        #FFF6DC;   /* sidebar panel (beige)            */
-    --side-sub:    #FBEFCF;   /* sidebar sub-surface (deeper cream)*/
-    --side-line:   #EADFBE;
+    --side:        #FFFFFF;   /* sidebar panel (white)            */
+    --side-sub:    #F5F6FC;   /* sidebar sub-surface              */
+    --side-line:   #ECEDF5;
     --side-text:   #1D1E2C;
     --side-muted:  #8A8CA0;
 
@@ -92,7 +92,7 @@ html, body {
     content: "";
     width: 0; height: 0;
     margin-left: 3px;
-    border-left: 13px solid #FFF6DC;
+    border-left: 13px solid #FFFFFF;
     border-top: 8px solid transparent;
     border-bottom: 8px solid transparent;
 }
@@ -127,7 +127,7 @@ html, body {
 
 /* ---- Dropdown (native dash-dropdown) ---------------------------- */
 .filter-dd .dash-dropdown-trigger {
-    background: #FFFCF2;
+    background: #FFFFFF;
     border: 1px solid var(--line);
     border-radius: var(--r-ctrl);
     color: var(--ink);
@@ -169,7 +169,7 @@ html, body {
     width: 100%;
     margin-top: 10px;
     border: 1px solid var(--line);
-    background: #FFFCF2;
+    background: #FFFFFF;
     color: var(--ink-2);
     border-radius: 999px;
     padding: 9px 12px;
