@@ -435,6 +435,14 @@ tab_pick = html.Div(id="pane-pick", className="tab-pane", children=[
 # --- Tab 2: "Evidence" — the five charts ------------------------------------
 tab_evidence = html.Div(id="pane-evidence", className="tab-pane",
                         style={"display": "none"}, children=[
+    html.Div(className="kpi-row", children=[
+            kpi("kpi-trusted-ev", "✓", "Trusted games", "80%+ positive & 1,000+ reviews",
+                jump="Jump to Chart 1 →"),
+            kpi("kpi-candidates-ev", "◎", "Candidates", "engaged, with few players",
+                jump="Jump to Chart 2 →"),
+            kpi("kpi-featured-ev", "★", "Featured", "by player growth + demand", tone="accent",
+                jump="Jump to the scorecard →"),
+        ]),
     # Header card: the 3-step flow, so the charts below read as a pipeline.
     html.Div(className="card howto", children=[
         html.Div(className="list-head", children=[
@@ -662,22 +670,40 @@ def update_trend(gid, country):
 # Clicking a KPI switches to the Evidence tab and asks the clientside callback
 # below to scroll the matching chart into view.
 _KPI_TARGET = {"kpi-trusted-card": "c1", "kpi-candidates-card": "c2",
-               "kpi-featured-card": "heatmap"}
+               "kpi-featured-card": "heatmap",
+               # Same cards duplicated on the Evidence tab (distinct ids).
+               "kpi-trusted-ev-card": "c1", "kpi-candidates-ev-card": "c2",
+               "kpi-featured-ev-card": "heatmap"}
+
+
+# The Evidence KPIs show the same numbers — mirror them from the Pick KPIs,
+# which the main callback already fills, instead of computing them twice.
+@app.callback(Output("kpi-trusted-ev", "children"),
+              Output("kpi-candidates-ev", "children"),
+              Output("kpi-featured-ev", "children"),
+              Input("kpi-trusted", "children"),
+              Input("kpi-candidates", "children"),
+              Input("kpi-featured", "children"))
+def mirror_kpis(t, c, f):
+    return t, c, f
 
 
 @app.callback(Output("tabs", "value"), Output("scroll-target", "data"),
               Input("kpi-trusted-card", "n_clicks"),
               Input("kpi-candidates-card", "n_clicks"),
               Input("kpi-featured-card", "n_clicks"),
+              Input("kpi-trusted-ev-card", "n_clicks"),
+              Input("kpi-candidates-ev-card", "n_clicks"),
+              Input("kpi-featured-ev-card", "n_clicks"),
               prevent_initial_call=True)
-def kpi_jump(_t, _c, _f):
+def kpi_jump(*clicks):
     target = _KPI_TARGET.get(ctx.triggered_id)
     if not target:
         return dash.no_update, dash.no_update
     # n_clicks (ever-increasing) makes the Store value change every click, so the
     # clientside scroll fires even when the same card is clicked twice.
-    clicks = (_t or 0) + (_c or 0) + (_f or 0)
-    return "evidence", {"id": target, "t": clicks}
+    total = sum(c or 0 for c in clicks)
+    return "evidence", {"id": target, "t": total}
 
 
 app.clientside_callback(
