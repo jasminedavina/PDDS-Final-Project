@@ -162,7 +162,6 @@ sidebar = html.Div(className="sidebar", children=[
             html.Div("PDDS Final Project", className="brand-name"),
             html.Img(src=app.get_asset_url("steam-logo.png"),
                      className="brand-logo", alt="Steam"),
-            html.Div("Home-page planner", className="brand-sub"),
         ]),
     ]),
 
@@ -441,9 +440,10 @@ main = html.Div(className="main", children=[
         html.Div([
             html.H1("Which games should we feature next month?",
                     id="page-title", className="page-title"),
-            html.P("Feature well-reviewed games that keep players engaged but "
-                   "that few people play ranked by how fast they are "
-                   "growing and how many people are waiting to buy them.",
+            html.P("A home-page planner dashboard that features well-reviewed "
+                   "games that keep players engaged but that few people play — "
+                   "ranked by how fast they are growing and how many people are "
+                   "waiting to buy them.",
                    className="page-sub"),
         ]),
         html.Div(className="head-badges", children=[
