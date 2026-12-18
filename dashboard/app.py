@@ -16,7 +16,7 @@ import os
 import sqlite3
 
 import dash
-from dash import dcc, html, Input, Output, State
+from dash import dcc, html, Input, Output, State, ALL, ctx
 
 import figures
 import metrics
@@ -79,17 +79,25 @@ app.title = "Steam Home Page Dashboard"
 server = app.server
 
 
-def kpi(idv, icon, label, sub="", tone="plain"):
+def kpi(idv, icon, label, sub="", tone="plain", jump=""):
     """An icon-led stat card: icon tile + label, big number, small caption.
 
     tone="accent" fills the card teal — used only for the final "Featured"
-    step, so the single pop of colour lands on the payoff."""
+    step, so the single pop of colour lands on the payoff.  jump makes the card
+    a clickable link to the chart that produced the number (see kpi_jump): it
+    adds a small "→" hint and an id/n_clicks the callback listens to."""
     body = [html.Div(label, className="stat-label"),
             html.Div(id=idv, className="stat-value", children="-")]
     if sub:
         body.append(html.Div(sub, className="stat-sub"))
+    if jump:
+        body.append(html.Div(jump, className="stat-jump"))
     cls = "stat card-lift" + (" stat--accent" if tone == "accent" else "")
-    return html.Div(className=cls, children=[
+    kwargs = {}
+    if jump:
+        cls += " stat--link"
+        kwargs = {"id": idv + "-card", "n_clicks": 0}
+    return html.Div(className=cls, **kwargs, children=[
         html.Div(icon, className="stat-icon"),
         html.Div(body, className="stat-body"),
     ])
@@ -118,6 +126,7 @@ def build_game_list(top, note=""):
         return out
 
     head = html.Thead(html.Tr([
+        html.Th("", className="gl-pick-h"),
         html.Th("#", className="gl-num-h"),
         html.Th("", className="gl-logo-h"),
         html.Th("Game"),
@@ -132,6 +141,13 @@ def build_game_list(top, note=""):
         if r.on_sale:
             meta += f" · {int(r.discount_pct)}% off"
         rows.append(html.Tr(className="gl-row", children=[
+            # Single-select tick (a radio dot): picks the one game shown in the
+            # growth-vs-demand chart below. Clicking reports via n_clicks only;
+            # the filled state is driven one-way from the sel-game store, so
+            # there is no read/write loop on the control itself.
+            html.Td(html.Div(className="gl-tick", title="Show this game below",
+                             id={"type": "pick", "index": int(r.game_id)},
+                             n_clicks=0), className="gl-pick"),
             html.Td(str(i), className="gl-num"),
             html.Td(html.Img(src=STEAM_IMG.format(int(r.game_id)),
                              className="gl-thumb", alt=str(r.game_name))),
@@ -248,7 +264,7 @@ howto = html.Div(className="card howto", children=[
         funnel_step("2", "Candidates", "Played a lot, but by few people", "Chart 2"),
         html.Div("→", className="funnel-arrow"),
         funnel_step("3", "Ranked", "Growth score + demand score, averaged",
-                    "Charts 3 & 4"),
+                    "Scorecard"),
         html.Div("→", className="funnel-arrow"),
         funnel_step("★", "Featured", "The top N by all-round score", "", final=True),
     ]),
@@ -280,32 +296,36 @@ def chart_card(graph_id, note, extra=""):
 # --- Tab 1: "The Pick" — KPIs, the answer list, and how we got there --------
 tab_pick = html.Div(id="pane-pick", className="tab-pane", children=[
     html.Div(className="kpi-row", children=[
-        kpi("kpi-trusted", "✓", "Trusted games", "80%+ positive & 1,000+ reviews"),
-        kpi("kpi-candidates", "◎", "Candidates", "engaged, with few players"),
-        kpi("kpi-featured", "★", "Featured", "by growth + demand", tone="accent"),
+        kpi("kpi-trusted", "✓", "Trusted games", "80%+ positive & 1,000+ reviews",
+            jump="See Chart 1 →"),
+        kpi("kpi-candidates", "◎", "Candidates", "engaged, with few players",
+            jump="See Chart 2 →"),
+        kpi("kpi-featured", "★", "Featured", "by growth + demand", tone="accent",
+            jump="See the scorecard →"),
     ]),
     html.Div(className="card card-lift", children=[
         html.Div(className="list-head", children=[
             html.H2("Feature these games in next month's banner",
                     id="list-title", className="card-title"),
             html.P("The picks — already well-reviewed and engaged, "
-                   "ranked on growth + demand.", className="card-sub"),
+                   "ranked on growth + demand. Tick one game to inspect it below.",
+                   className="card-sub"),
         ]),
         html.Div(id="answer-list", className="list-wrap"),
     ]),
-    # Placement scorecard — orders the featured list for the banner; it lives
-    # with the answer so the "what to feature" and "in what order" live together.
-    chart_card("heatmap",
-               "Each cell is the game's real figure — Rating (% positive), Revenue, "
-               "Growth (last 6 months) and Demand (people waiting to buy per buyer). "
-               "Darker = stronger than the other featured games in that column. "
-               "How the order is decided: among the featured games, each one is "
-               "scored 0–100 on these four measures (its rank versus the others on "
-               "that measure); those four scores are averaged, and the highest "
-               "average takes the top row — the first banner slot. Player counts "
-               "aren't ranked here — being under-played is the point — so they live "
-               "in the KPIs and the engagement chart instead.",
-               extra="stack-gap"),
+    # Per-game drill-down: the player-growth vs demand-growth story for the one
+    # game ticked in the list above (see single_select + update_trend).
+    html.Div(className="card card-lift stack-gap", children=[
+        html.Div(className="chart-graph", children=[
+            dcc.Graph(id="game-trend", config={"displaylogo": False}),
+        ]),
+        html.P([html.B("Why this matters: "),
+                "if demand (wishlist adds) is climbing while player growth stays "
+                "flat, lots of people want the game but haven't bought it yet — "
+                "featuring it on the home page (with a discount) can convert those "
+                "wishlisters into buyers, and players follow."],
+               className="chart-note"),
+    ]),
     howto,
 ])
 
@@ -328,7 +348,7 @@ tab_evidence = html.Div(id="pane-evidence", className="tab-pane",
                         "Loved per player, but played by few", "Chart 2"),
             html.Div("→", className="funnel-arrow"),
             funnel_step("3", "Ranked", "Top player growth + buyer demand",
-                        "Charts 3 & 4", final=True),
+                        "Scorecard", final=True),
         ]),
     ]),
     html.Div(className="grid-2", children=[
@@ -341,100 +361,22 @@ tab_evidence = html.Div(id="pane-evidence", className="tab-pane",
                    "is a trusted game with above-median hours-per-player but "
                    "below-median players, among trusted games in the current filter."),
     ]),
-    # Charts 3 & 4 are horizontal bar charts with long game-name rows, so they
-    # get the full width (stacked) rather than being squeezed side by side.
-    chart_card("c3",
-               "Growth % = how much the player base has changed over the last "
-               "6 months (the latest month vs. 6 months ago). The Growth score "
-               "ranks each candidate 0–100 on this. "
-               "Why only some games? Only candidates that passed Charts 1–2 are "
-               "ranked here, and just the top 15 by growth are shown.",
-               extra="stack-gap"),
-    chart_card("c4",
-               "Demand = how many people are waiting to buy for each one who "
-               "already has (wishlist adds ÷ sales), measured over the last "
-               "6 months so it tracks recent momentum like Growth. “9×” means "
-               "9 people wishlisted it for every 1 who bought it in that window. "
-               "The Demand score ranks each candidate 0–100 on this. "
-               "Why only some games? Only candidates that passed Charts 1–2 are "
-               "ranked here, and just the top 15 by demand are shown.",
+    # Step 3 — the scorecard: it folds the old growth + demand bar charts into
+    # one ranked table. Growth = player growth %, Demand = wishlist adds per
+    # buyer, Overall = the final score that orders the featured list.
+    chart_card("heatmap",
+               "Each row is a featured game, each cell its real figure. "
+               "Growth = player-base change over the last 6 months; Demand = "
+               "wishlist adds per buyer over the same window (“9×” = 9 wishlists "
+               "for every 1 sale); Overall = the final 0–100 score that ranks the "
+               "list — the average of the game's Growth score and Demand score "
+               "(each a 0–100 rank among the candidates). Rows are ordered by "
+               "Overall, so the top row is the first banner slot; darker = "
+               "stronger than the other featured games in that column.",
                extra="stack-gap"),
     html.P("Tip: use the Country filter in the sidebar to focus every chart on "
            "one country, then “Reset to all countries” to clear it.",
            className="map-hint"),
-])
-
-
-# --- Tab 3: "Homepage order" — compare featured games + ordering scorecard ---
-tab_order = html.Div(id="pane-order", className="tab-pane",
-                     style={"display": "none"}, children=[
-    html.Div(className="card compare-card", children=[
-        html.Div(className="list-head", children=[
-            html.H2("Compare featured games", className="card-title"),
-            html.P("Pick games to compare, month by month: their player growth, "
-                   "revenue growth and demand growth (change in wishlist adds). ",
-                   className="card-sub"),
-        ]),
-        html.Div(className="compare-wrap", children=[
-            dcc.Dropdown(id="compare-dd", className="filter-dd", multi=True,
-                         placeholder="Select featured games to compare…"),
-        ]),
-        # Shown when a filter change drops games that are no longer featured, so
-        # the user isn't confused about why a line disappeared.
-        html.Div(id="compare-note", className="compare-note"),
-        # Remembers the selection the main callback last set, so a genuine user
-        # edit of the dropdown can be told apart from a programmatic update and
-        # clear the drop note.
-        dcc.Store(id="note-sel"),
-        # Period filter: separate Month + Year dropdowns for the start and end
-        # of the window. The Month list is clamped per year (see callbacks), so
-        # a month with no data can't be selected.
-        html.Div(className="period-row", children=[
-            html.Div(className="period-group", children=[
-                html.Label("From", className="side-label"),
-                html.Div(className="period-pair", children=[
-                    dcc.Dropdown(id="from-month", className="filter-dd period-mo",
-                                 options=_month_opts(FROM_Y), value=FROM_M,
-                                 clearable=False),
-                    dcc.Dropdown(id="from-year", className="filter-dd period-yr",
-                                 options=YEAR_OPTIONS, value=FROM_Y,
-                                 clearable=False),
-                ]),
-            ]),
-            html.Div(className="period-group", children=[
-                html.Label("To", className="side-label"),
-                html.Div(className="period-pair", children=[
-                    dcc.Dropdown(id="to-month", className="filter-dd period-mo",
-                                 options=_month_opts(TO_Y), value=TO_M,
-                                 clearable=False),
-                    dcc.Dropdown(id="to-year", className="filter-dd period-yr",
-                                 options=YEAR_OPTIONS, value=TO_Y,
-                                 clearable=False),
-                ]),
-            ]),
-            html.Button("Reset period", id="period-reset", className="reset-btn",
-                        n_clicks=0),
-        ]),
-    ]),
-    chart_card("ts-players",
-               "Player growth = month-over-month % change in active players "
-               "((this − last) ÷ last). Shown as a rate so games of any size compare "
-               "on one axis; below 0 means the player base shrank that month.",
-               extra="stack-gap"),
-    chart_card("ts-demand",
-               "Demand growth = month-over-month % change in wishlists added "
-               "((this − last) ÷ last). Above 0 means more people added it to their "
-               "wishlist than the month before; below 0 means fewer — so the line "
-               "traces when demand is building or cooling. Shown as a rate so games "
-               "of any size compare on one axis.",
-               extra="stack-gap"),
-    chart_card("ts-revenue",
-               "Revenue growth = month-over-month % change in revenue, where "
-               "Revenue = purchases × price × (1 − discount). Below 0 means revenue "
-               "fell from the prior month, even if the game is still profitable. "
-               "Free-to-play titles (price $0) earn through in-game purchases the "
-               "dataset doesn’t track, so they’re flagged grey at 0 rather than plotted.",
-               extra="stack-gap"),
 ])
 
 
@@ -463,12 +405,14 @@ main = html.Div(className="main", children=[
                 className="navtab", selected_className="navtab--on"),
         dcc.Tab(label="Evidence", value="evidence",
                 className="navtab", selected_className="navtab--on"),
-        dcc.Tab(label="Each Game Comparison", value="order",
-                className="navtab", selected_className="navtab--on"),
     ]),
     tab_pick,
     tab_evidence,
-    tab_order,
+
+    # State shared by the KPI-jump and single-select callbacks.
+    dcc.Store(id="sel-game"),          # game_id ticked in the list
+    dcc.Store(id="scroll-target"),     # {id, t} a KPI click asks to scroll to
+    dcc.Store(id="scroll-dummy"),      # clientside scroll output sink
 ])
 
 
@@ -484,14 +428,13 @@ def set_country(_reset):
     return "All"
 
 
-# --- tab switch: show one pane, hide the others (all stay mounted) -----------
+# --- tab switch: show one pane, hide the other (both stay mounted) -----------
 @app.callback(Output("pane-pick", "style"), Output("pane-evidence", "style"),
-              Output("pane-order", "style"), Input("tabs", "value"))
+              Input("tabs", "value"))
 def switch_tab(tab):
     shown, hidden = {"display": "block"}, {"display": "none"}
     return (shown if tab == "pick" else hidden,
-            shown if tab == "evidence" else hidden,
-            shown if tab == "order" else hidden)
+            shown if tab == "evidence" else hidden)
 
 
 # --- featured-count label mirrors the slider --------------------------------
@@ -505,14 +448,11 @@ def _n_label(n):
     Output("kpi-trusted", "children"), Output("kpi-candidates", "children"),
     Output("kpi-featured", "children"),
     Output("answer-list", "children"), Output("c1", "figure"), Output("c2", "figure"),
-    Output("c3", "figure"), Output("c4", "figure"),
-    Output("heatmap", "figure"),
-    Output("compare-dd", "options"), Output("compare-dd", "value"),
+    Output("heatmap", "figure"), Output("sel-game", "data"),
     Output("page-title", "children"), Output("list-title", "children"),
-    Output("compare-note", "children"), Output("note-sel", "data"),
     Input("genre-dd", "value"), Input("country-dd", "value"),
-    Input("n-featured", "value"), State("compare-dd", "value"))
-def update(genre, country, n, compare_sel):
+    Input("n-featured", "value"))
+def update(genre, country, n):
     n = int(n or 10)
     conn = sqlite3.connect(DB)
     try:
@@ -526,39 +466,15 @@ def update(genre, country, n, compare_sel):
         answer = build_game_list(top, note=note)
         c1 = figures.fig_reviews(metrics.review_quality_counts(frame), n_trusted)
         c2 = figures.fig_engagement(metrics.scatter_trusted(frame), n_candidate)
-        c3 = figures.fig_growth(metrics.top_candidates_by(frame, "growth_pct"))
-        c4 = figures.fig_demand(metrics.top_candidates_by(frame, "wishlist_ratio"))
-        heat = figures.fig_scorecard(metrics.placement_scorecard(frame))
+        # The scorecard is fed the featured table directly: Growth (growth_pct),
+        # Demand (wishlist_ratio) and Overall (final_score), already rank-ordered.
+        heat = figures.fig_scorecard(top)
     finally:
         conn.close()
 
-    # Compare dropdown: options = the featured games.
-    options = [{"label": nm, "value": int(gid)}
-               for gid, nm in zip(top["game_id"], top["game_name"])]
-    option_vals = {o["value"] for o in options}
-    top3 = [o["value"] for o in options[:3]]
-    # Keep the user's comparison picks across ANY filter change (country, genre
-    # or N) — a filter change shouldn't wipe their selection. Only the first
-    # load (no selection yet) seeds the top 3.
-    if compare_sel:
-        # Keep the still-featured picks. If none survive the new filter, clear
-        # the comparison (empty) rather than substituting other games — the
-        # chart then shows its "pick games" empty state and the note says why.
-        default = [v for v in compare_sel if v in option_vals]
-    else:
-        default = top3   # first load: start with the top 3
-
-    # If the filter change dropped games the user was comparing, say which ones
-    # and why, so a disappearing line isn't mistaken for missing data.
-    dropped = [v for v in (compare_sel or []) if v not in option_vals]
-    if dropped:
-        names = ", ".join(GAME_NAME.get(v, "a game") for v in dropped)
-        verb = "aren’t" if len(dropped) > 1 else "isn’t"
-        compare_note = (f"{names} {verb} in the featured list for this filter, "
-                        f"so {'they were' if len(dropped) > 1 else 'it was'} "
-                        "removed from the comparison.")
-    else:
-        compare_note = ""
+    # Default the per-game drill-down to rank 1 whenever the list changes; a
+    # click then overrides it (see pick_click). None when nothing qualifies.
+    sel_default = int(top["game_id"].iloc[0]) if not top.empty else None
 
     # Big number + a muted "/ base" so the three cards read as a funnel:
     # trusted  →  candidates (of trusted)  →  featured (of candidates).
@@ -583,77 +499,82 @@ def update(genre, country, n, compare_sel):
         list_title = f"Feature {this_these} {n_featured} {noun} in next month's banner"
 
     return (trusted_val, candidate_val, featured_val,
-            answer, c1, c2, c3, c4, heat, options, default,
-            page_title, list_title, compare_note, default)
+            answer, c1, c2, heat, sel_default,
+            page_title, list_title)
 
 
-# --- clear the drop note once the user edits the comparison themselves -------
-# Fires on every compare-dd change. If the new value equals what the main
-# callback last set (note-sel), it's a programmatic update from a filter change,
-# so the note is kept; any other change is a real user edit and clears it.
-@app.callback(Output("compare-note", "children", allow_duplicate=True),
-              Input("compare-dd", "value"), State("note-sel", "data"),
+# --- single-select tick: clicking a row's dot selects that one game ----------
+# n_clicks is Input-only (no write-back to the control), so there is no circular
+# dependency; the main callback defaults sel-game to rank 1 on any list change.
+@app.callback(Output("sel-game", "data", allow_duplicate=True),
+              Input({"type": "pick", "index": ALL}, "n_clicks"),
               prevent_initial_call=True)
-def clear_compare_note(value, last_set):
-    if (value or []) == (last_set or []):
-        return dash.no_update
-    return ""
+def pick_click(_clicks):
+    trig = ctx.triggered_id
+    if isinstance(trig, dict) and trig.get("type") == "pick" and any(_clicks):
+        return trig["index"]
+    return dash.no_update
 
 
-# --- Tab 3 time-series: react to the compare selection, country + period -----
-@app.callback(Output("ts-players", "figure"), Output("ts-revenue", "figure"),
-              Output("ts-demand", "figure"),
-              Input("compare-dd", "value"), Input("country-dd", "value"),
-              Input("from-month", "value"), Input("from-year", "value"),
-              Input("to-month", "value"), Input("to-year", "value"))
-def update_series(selected, country, fm, fy, tm, ty):
-    # Build "YYYY-MM" from the Month + Year dropdowns (fall back to full span
-    # if a value is momentarily None while the options refresh).
-    frm = f"{int(fy):04d}-{int(fm):02d}" if fm and fy else MIN_MONTH
-    to = f"{int(ty):04d}-{int(tm):02d}" if tm and ty else MAX_MONTH
-    if frm > to:                      # user inverted the range -> swap so it holds
-        frm, to = to, frm
+# --- reflect the current selection as the filled dot (one-way, no loop) ------
+# The dots' n_clicks is also an Input so this re-runs when the list is rebuilt
+# (new dots appear), not only when sel-game changes value.
+@app.callback(Output({"type": "pick", "index": ALL}, "className"),
+              Input("sel-game", "data"),
+              Input({"type": "pick", "index": ALL}, "n_clicks"),
+              State({"type": "pick", "index": ALL}, "id"))
+def mark_selected(sel, _clicks, ids):
+    return ["gl-tick gl-tick--on" if i["index"] == sel else "gl-tick"
+            for i in ids]
+
+
+# --- the ticked game's player-growth vs demand-growth trend ------------------
+@app.callback(Output("game-trend", "figure"),
+              Input("sel-game", "data"), Input("country-dd", "value"))
+def update_trend(gid, country):
+    if not gid:
+        return figures.fig_game_trend(None, "")
     conn = sqlite3.connect(DB)
     try:
-        # Growth is computed over the FULL history, then the window is sliced,
-        # so the first shown month still has a real month-over-month value.
-        series = metrics.monthly_series(conn, selected or [], country)
+        series = metrics.monthly_series(conn, [int(gid)], country)
     finally:
         conn.close()
-    if not series.empty:
-        m = series["month"].astype(str)
-        series = series[(m >= frm) & (m <= to)]
-    return (figures.fig_players_series(series),
-            figures.fig_revenue_series(series),
-            figures.fig_demand_series(series))
+    return figures.fig_game_trend(series, GAME_NAME.get(int(gid), ""))
 
 
-# --- clamp the Month list to the selected Year, for From and To ------------
-# When the year changes, rebuild the month options and keep the current month
-# if it still exists that year, else snap to the nearest valid one.
-@app.callback(Output("from-month", "options"), Output("from-month", "value"),
-              Input("from-year", "value"), State("from-month", "value"))
-def _from_months(year, cur):
-    months = MONTHS_BY_YEAR[int(year)]
-    val = cur if cur in months else months[0]      # From -> earliest valid
-    return _month_opts(int(year)), val
+# --- KPI cards jump to the chart that produced the number --------------------
+# Clicking a KPI switches to the Evidence tab and asks the clientside callback
+# below to scroll the matching chart into view.
+_KPI_TARGET = {"kpi-trusted-card": "c1", "kpi-candidates-card": "c2",
+               "kpi-featured-card": "heatmap"}
 
 
-@app.callback(Output("to-month", "options"), Output("to-month", "value"),
-              Input("to-year", "value"), State("to-month", "value"))
-def _to_months(year, cur):
-    months = MONTHS_BY_YEAR[int(year)]
-    val = cur if cur in months else months[-1]     # To -> latest valid
-    return _month_opts(int(year)), val
+@app.callback(Output("tabs", "value"), Output("scroll-target", "data"),
+              Input("kpi-trusted-card", "n_clicks"),
+              Input("kpi-candidates-card", "n_clicks"),
+              Input("kpi-featured-card", "n_clicks"),
+              prevent_initial_call=True)
+def kpi_jump(_t, _c, _f):
+    target = _KPI_TARGET.get(ctx.triggered_id)
+    if not target:
+        return dash.no_update, dash.no_update
+    # n_clicks (ever-increasing) makes the Store value change every click, so the
+    # clientside scroll fires even when the same card is clicked twice.
+    clicks = (_t or 0) + (_c or 0) + (_f or 0)
+    return "evidence", {"id": target, "t": clicks}
 
 
-# --- period "Reset" restores the full span (months auto-correct after) ------
-@app.callback(Output("from-year", "value"), Output("to-year", "value"),
-              Output("from-month", "value", allow_duplicate=True),
-              Output("to-month", "value", allow_duplicate=True),
-              Input("period-reset", "n_clicks"), prevent_initial_call=True)
-def _reset_period(_n):
-    return FROM_Y, TO_Y, FROM_M, TO_M
+app.clientside_callback(
+    """function(d){
+        if (d && d.id) {
+            setTimeout(function(){
+                var el = document.getElementById(d.id);
+                if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'});
+            }, 180);
+        }
+        return '';
+    }""",
+    Output("scroll-dummy", "data"), Input("scroll-target", "data"))
 
 
 if __name__ == "__main__":

@@ -208,6 +208,23 @@ def make_synthetic(games, rng):
     score_norm = np.clip((score - 80.0) / 15.0, 0.0, 1.5)
     wl_mult = (0.8 + 1.6 * (1.0 - p_rank)) * (1.0 + score_norm) * rng.lognormal(0.0, 0.30, n)
 
+    # 5b. Demand (wishlist) trajectory that DECOUPLES from the player trajectory.
+    #     Without this, wishlists = purchases x constant, so wishlist growth and
+    #     player growth move in lockstep and the per-game "demand vs players"
+    #     chart shows one line. Here each game gets its OWN monthly demand drift
+    #     (some games' interest builds faster than their player base, some slower),
+    #     plus its own seasonal cycle and noise. Normalised to 1.0 at month 0, so
+    #     starting levels (and the demand ratios) are preserved and only the PATH
+    #     diverges — revealing the "demand high but players flat -> boost" story.
+    wl_drift = np.exp(rng.normal(0.0, 0.013, n))               # per-game monthly drift
+    wl_amp = rng.uniform(0.03, 0.14, n)                        # own seasonal strength
+    wl_phase = rng.uniform(0.0, 12.0, n)                       # own seasonal offset
+    wl_seasonal = 1.0 + wl_amp[:, None] * np.sin(
+        2.0 * np.pi * (exp[None, :] + wl_phase[:, None]) / 12.0)
+    wl_mnoise = rng.lognormal(0.0, 0.04, (n, len(MONTHS)))     # own monthly wobble
+    demand_traj = (wl_drift[:, None] ** exp[None, :]) * wl_seasonal * wl_mnoise
+    demand_traj = demand_traj / demand_traj[:, [0]]            # = 1.0 at month 0
+
     # Country split weights per game (market weight x genre preference), normalized.
     mkt = np.array([w for (_, _, w) in COUNTRIES], dtype=float)
     iso = [i for (_, i, _) in COUNTRIES]
@@ -237,7 +254,9 @@ def make_synthetic(games, rng):
         players = np.clip(players, 0, None)
         playtime = np.rint(players * hpp_game[:, None] * 10) / 10.0        # 1 decimal
         purchases = np.rint(players * purchase_rate[:, None]).astype(int)
-        wishlists = np.rint(purchases * wl_mult[:, None] * country_wl[None, :]).astype(int)
+        # Demand path (demand_traj) decouples wishlist growth from player growth.
+        wishlists = np.rint(purchases * wl_mult[:, None] * country_wl[None, :]
+                            * demand_traj[:, mi][:, None]).astype(int)
         for ci, cid in enumerate(country_ids):
             rows.append(pd.DataFrame({
                 "game_id": game_ids,

@@ -486,20 +486,25 @@ def _scorecard_cell(metric, v):
 
 
 def fig_scorecard(sc):
-    """Scorecard of the featured games (rows) across the ordering criteria
-    (columns). Each cell shows the game's REAL figure; the colour shades each
-    column by relative strength (darker = stronger than the other featured
-    games). Rows are ordered so the top row is the recommended first slot."""
-    # Players is intentionally omitted: it is not part of the ranking, and
-    # "darker = stronger" would be misleading here (fewer players is the goal).
-    cols = ["Rating", "Revenue", "Growth", "Demand"]
-    if sc.empty:
-        return _layout(go.Figure(), "Scorecard: order for the home-page banner",
+    """Scorecard of the featured games (rows) by the two ranking measures and
+    the score that combines them: Growth (player growth %, = old Chart 3),
+    Demand (wishlist adds per buyer, = old Chart 4) and Overall (the final
+    0–100 score that ranks the featured list). Each cell shows the real figure;
+    the colour shades each column by relative strength. Rows are ordered by the
+    Overall score, so the top row is the recommended first banner slot.
+
+    `sc` is metrics.featured_table(frame): columns game_name, growth_pct,
+    wishlist_ratio, final_score, already sorted by final_score."""
+    cols = ["Growth", "Demand", "Overall"]
+    if sc is None or sc.empty:
+        return _layout(go.Figure(), "Scorecard: banner order",
                        "No featured games for this filter.", height=340)
     names = [f"{i + 1}. {_short(n, 24)}" for i, n in enumerate(sc["game_name"])]
-    raw = sc[cols].to_numpy(dtype=float)
+    raw = np.column_stack([sc["growth_pct"].to_numpy(dtype=float),
+                           sc["wishlist_ratio"].to_numpy(dtype=float),
+                           sc["final_score"].to_numpy(dtype=float)])
 
-    # Colour = per-column min–max (0..1), so each metric is shaded on its own
+    # Colour = per-column min–max (0..1), so each measure is shaded on its own
     # scale (strongest in that column = darkest). A flat column sits mid-tone.
     znorm = np.full_like(raw, 0.5)
     for j in range(raw.shape[1]):
@@ -508,10 +513,16 @@ def fig_scorecard(sc):
         if hi != lo:
             znorm[:, j] = (col - lo) / (hi - lo)
 
-    text = [[_scorecard_cell(cols[j], raw[i, j]) for j in range(len(cols))]
+    def _cell(j, v):
+        if j == 0:
+            return f"{v:+.0f}%"          # Growth: player growth %
+        if j == 1:
+            return f"{v:.1f}×"           # Demand: wishlist adds per buyer
+        return f"{v:.0f}"                # Overall: 0–100 score
+    text = [[_cell(j, raw[i, j]) for j in range(len(cols))]
             for i in range(len(names))]
 
-    # Light → medium teal, kept light enough that the dark figures stay readable
+    # Light → medium blue, kept light enough that the dark figures stay readable
     # on every cell (a heatmap uses a single text colour).
     fig = go.Figure(go.Heatmap(
         z=znorm, x=cols, y=names,
@@ -520,11 +531,51 @@ def fig_scorecard(sc):
         text=text, texttemplate="%{text}",
         textfont=dict(size=12, color=INK),
         hovertemplate="%{y}<br>%{x}: %{text}<extra></extra>"))
-    fig = _layout(fig, "Scorecard: order for the home-page banner",
-                  "Ranked by all-round strength on Rating, Revenue, Growth & Demand "
-                  "| top = first banner slot, darker = stronger.",
+    fig = _layout(fig, "Scorecard: banner order",
+                  "Player growth, buyer demand, and the Overall score that ranks "
+                  "them | top = first banner slot, darker = stronger.",
                   height=max(320, 96 + 32 * len(names)))
     fig.update_yaxes(autorange="reversed")
     fig.update_xaxes(side="top")
     fig.update_layout(margin=dict(l=10, r=20, t=96, b=16))
+    return fig
+
+
+def fig_game_trend(series, name=""):
+    """One featured game's player growth vs. demand growth, month over month.
+
+    Two lines on one % axis so the gap is readable: when demand (wishlist adds)
+    climbs while players stay flat, there is a pool of interested buyers a
+    home-page boost could convert — the reason to feature it."""
+    fig = go.Figure()
+    if series is None or series.empty:
+        return _layout(fig, "Player growth vs. demand growth",
+                       "Tick one game in the list above to see its player growth "
+                       "and demand growth over time.", height=380)
+    g = series.sort_values("month")
+    x = g["month"].astype(str)
+    specs = [
+        ("players_growth_pct", "Player growth", LINE_COLORS[0],
+         "new_players", "%{customdata:+,.0f} players"),
+        ("wishlist_growth_pct", "Demand growth (wishlist adds)", LINE_COLORS[3],
+         "new_wishlists", "%{customdata:+,.0f} wishlists"),
+    ]
+    for col, label, color, raw, tmpl in specs:
+        hov = (f"<b>{label}</b><br>%{{x}}<br>%{{y:+.1f}}%  ·  {tmpl}<extra></extra>")
+        fig.add_scatter(x=x, y=g[col], mode="lines+markers", name=label,
+                        line=dict(color=color, width=2.6),
+                        marker=dict(size=5, color=color),
+                        customdata=g[raw], connectgaps=False, hovertemplate=hov)
+    ttl = ("Player growth vs. demand growth — " + _short(name, 40)) if name \
+        else "Player growth vs. demand growth"
+    fig = _layout(fig, ttl,
+                  "Month-over-month %. When demand climbs but players stay flat, "
+                  "a home-page boost can convert those wishlisters into buyers.",
+                  height=400, legend=True)
+    fig.update_layout(
+        legend=dict(orientation="h", y=-0.26, x=0, yanchor="top", font=dict(size=11)),
+        margin=dict(l=10, r=20, t=64, b=86))
+    fig.update_xaxes(title="", tickangle=-30)
+    fig.update_yaxes(title="Growth vs. last month", ticksuffix="%")
+    fig.add_hline(y=0, line_color=SUB, line_width=1)
     return fig
