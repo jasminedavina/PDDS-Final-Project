@@ -211,6 +211,11 @@ def fig_engagement(scatter, n_candidates):
     others = scatter[~scatter["candidate"]]
     cands = scatter[scatter["candidate"] & ~scatter["featured"]]
     top = scatter[scatter["featured"]]
+    # Counts shown in the legend so the chart says HOW MANY, not just which.
+    # All candidates (blue + the orange picks) are the games that meet the
+    # "engaged, few players" criteria and sit in the feature zone.
+    n_other, n_cand, n_top = len(others), len(cands), len(top)
+    n_meet = n_cand + n_top
 
     # Shade the "feature" corner (top-left) so the eye goes there first.
     fig.add_shape(type="rect", x0=-3, x1=50, y0=50, y1=108,
@@ -220,22 +225,22 @@ def fig_engagement(scatter, n_candidates):
     # Contrasting palette: grey field, teal candidates, ORANGE for the 10 picks
     # — three clearly different hues so the picks read at a glance.
     fig.add_scatter(x=others["players_pct"], y=others["hours_pct"], mode="markers",
-                    name="Other games", marker=dict(color=GREY, size=6),
+                    name=f"Other games ({n_other})", marker=dict(color=GREY, size=6),
                     hovertext=others["game_name"], hoverinfo="text")
     fig.add_scatter(x=cands["players_pct"], y=cands["hours_pct"], mode="markers",
-                    name="Good candidates", marker=dict(color=BLUE, size=10,
+                    name=f"Good candidates ({n_cand})", marker=dict(color=BLUE, size=10,
                                 line=dict(color="white", width=1)),
                     hovertext=cands["game_name"], hoverinfo="text")
-    # The 10 picks: orange + white ring so they pop against the teal candidates.
+    # The picks: orange + white ring so they pop against the blue candidates.
     fig.add_scatter(x=top["players_pct"], y=top["hours_pct"], mode="markers",
-                    name="The 10 we recommend",
+                    name=f"The {n_top} we recommend",
                     marker=dict(color=ORANGE, size=16, symbol="circle",
                                 line=dict(color="white", width=2)),
                     hovertext=top["game_name"], hoverinfo="text")
 
-    # Legend swatch for the shaded corner (the only colour not yet keyed).
+    # Legend swatch for the shaded corner, with the count that meets the criteria.
     fig.add_scatter(x=[None], y=[None], mode="markers",
-                    name="Feature zone (engaged, few players)",
+                    name=f"Feature zone — {n_meet} meet the criteria",
                     marker=dict(size=13, symbol="square", color="rgba(232,131,58,0.18)",
                                 line=dict(color=ORANGE, width=1)))
 

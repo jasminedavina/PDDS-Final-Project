@@ -328,9 +328,13 @@ sidebar = html.Div(className="sidebar", children=[
 
 
 # --- funnel explainer: how the five charts lead to the top 10 ---------------
-def funnel_step(badge, title, desc, ref, final=False):
+def funnel_step(badge, title, desc, ref, final=False, target=None, key=None):
     """One box in the 'how we chose these 10' flow: a numbered badge, a title
-    and description, and (for the gates) which chart shows it."""
+    and description, and (for the gates) which chart shows it.
+
+    target = a chart id (c1, c2, heatmap) makes the box a clickable link that
+    jumps to that chart on the Evidence tab (see funnel_jump); key must be unique
+    across every funnel step so the pattern-matching ids don't collide."""
     cls = "funnel-step" + (" funnel-step--final" if final else "")
     kids = [html.Div(className="funnel-head", children=[
                 html.Div(badge, className="funnel-badge"),
@@ -339,7 +343,12 @@ def funnel_step(badge, title, desc, ref, final=False):
             html.Div(desc, className="funnel-desc")]
     if ref:
         kids.append(html.Div(ref, className="funnel-ref"))
-    return html.Div(className=cls, children=kids)
+    kw = {}
+    if target:
+        cls += " funnel-step--link"
+        kw = {"id": {"type": "funnel", "target": target, "index": key or title},
+              "n_clicks": 0}
+    return html.Div(className=cls, **kw, children=kids)
 
 
 howto = html.Div(className="card howto", children=[
@@ -350,12 +359,14 @@ howto = html.Div(className="card howto", children=[
                className="card-sub"),
     ]),
     html.Div(className="funnel", children=[
-        funnel_step("1", "Trusted", "80%+ positive and 1,000+ reviews", "Chart 1"),
+        funnel_step("1", "Trusted", "80%+ positive and 1,000+ reviews", "Chart 1",
+                    target="c1", key="h1"),
         html.Div("→", className="funnel-arrow"),
-        funnel_step("2", "Candidates", "Played a lot, but by few people", "Chart 2"),
+        funnel_step("2", "Candidates", "Played a lot, but by few people", "Chart 2",
+                    target="c2", key="h2"),
         html.Div("→", className="funnel-arrow"),
         funnel_step("3", "Ranked", "Growth score + demand score, averaged",
-                    "Scorecard"),
+                    "Scorecard", target="heatmap", key="h3"),
         html.Div("→", className="funnel-arrow"),
         funnel_step("★", "Featured", "The top N by all-round score", "", final=True),
     ]),
@@ -433,13 +444,14 @@ tab_evidence = html.Div(id="pane-evidence", className="tab-pane",
         ]),
         html.Div(className="funnel", children=[
             funnel_step("1", "Well-reviewed", "High share of positive reviews",
-                        "Chart 1"),
+                        "Chart 1", target="c1", key="e1"),
             html.Div("→", className="funnel-arrow"),
             funnel_step("2", "Under-played gems",
-                        "Loved per player, but played by few", "Chart 2"),
+                        "Loved per player, but played by few", "Chart 2",
+                        target="c2", key="e2"),
             html.Div("→", className="funnel-arrow"),
             funnel_step("3", "Ranked", "Top player growth + buyer demand",
-                        "Scorecard", final=True),
+                        "Scorecard", final=True, target="heatmap", key="e3"),
         ]),
     ]),
     html.Div(className="grid-2", children=[
@@ -666,6 +678,20 @@ def kpi_jump(_t, _c, _f):
     # clientside scroll fires even when the same card is clicked twice.
     clicks = (_t or 0) + (_c or 0) + (_f or 0)
     return "evidence", {"id": target, "t": clicks}
+
+
+# --- funnel steps jump to their chart too (e.g. "Ranked" -> the scorecard) ---
+# Each linked step's id carries its target chart; clicking switches to Evidence
+# and scrolls there. Duplicate outputs of tabs/scroll-target (kpi_jump owns them).
+@app.callback(Output("tabs", "value", allow_duplicate=True),
+              Output("scroll-target", "data", allow_duplicate=True),
+              Input({"type": "funnel", "target": ALL, "index": ALL}, "n_clicks"),
+              prevent_initial_call=True)
+def funnel_jump(clicks):
+    trig = ctx.triggered_id
+    if not isinstance(trig, dict) or not any(c for c in clicks):
+        return dash.no_update, dash.no_update
+    return "evidence", {"id": trig["target"], "t": sum(c or 0 for c in clicks)}
 
 
 app.clientside_callback(
