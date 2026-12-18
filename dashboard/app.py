@@ -341,12 +341,18 @@ tab_evidence = html.Div(id="pane-evidence", className="tab-pane",
     chart_card("c3",
                "Growth % = how much the player base has changed over the last "
                "6 months (the latest month vs. 6 months ago). The Growth score "
-               "ranks each candidate 0–100 on this.", extra="stack-gap"),
+               "ranks each candidate 0–100 on this. "
+               "Why only some games? Only candidates that passed Charts 1–2 are "
+               "ranked here, and just the top 15 by growth are shown.",
+               extra="stack-gap"),
     chart_card("c4",
                "Demand = how many people are waiting to buy for each one who "
                "already has (wishlist adds ÷ sales). “9×” means 9 people have "
                "wishlisted it for every 1 who bought it. "
-               "The Demand score ranks each candidate 0–100 on this.", extra="stack-gap"),
+               "The Demand score ranks each candidate 0–100 on this. "
+               "Why only some games? Only candidates that passed Charts 1–2 are "
+               "ranked here, and just the top 15 by demand are shown.",
+               extra="stack-gap"),
     html.P("Tip: use the Country filter in the sidebar to focus every chart on "
            "one country, then “Reset to all countries” to clear it.",
            className="map-hint"),
