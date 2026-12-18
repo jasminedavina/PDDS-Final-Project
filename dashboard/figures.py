@@ -257,6 +257,12 @@ def fig_engagement(scatter, n_candidates):
                            bgcolor="rgba(255,255,255,0.85)",
                            xanchor="left" if x < 50 else "right")
 
+    # Count label on the plot itself: how many games meet the criteria (i.e.
+    # sit in the feature zone), so the number reads without the legend.
+    fig.add_annotation(x=3, y=96, text=f"<b>{n_meet}</b> games meet the criteria",
+                       showarrow=False, font=dict(size=11, color=ORANGE_DK),
+                       bgcolor="rgba(255,255,255,0.88)", xanchor="left")
+
     fig = _layout(fig, "Step 2 · Player base vs. time spent in game",
                   "Engaged but under-played — orange = the picks.",
                   height=430, legend=True)

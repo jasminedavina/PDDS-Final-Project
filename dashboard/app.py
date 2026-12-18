@@ -322,7 +322,7 @@ sidebar = html.Div(className="sidebar", children=[
         html.Div("How this works", className="side-section"),
         html.P("Games pass three steps: well-reviewed → high engagement "
                "but few player → highest combination score of "
-               "growth + demand", className="side-help"),
+               "player growth + demand", className="side-help"),
     ]),
 ])
 
@@ -365,7 +365,7 @@ howto = html.Div(className="card howto", children=[
         funnel_step("2", "Candidates", "Played a lot, but by few people", "Chart 2",
                     target="c2", key="h2"),
         html.Div("→", className="funnel-arrow"),
-        funnel_step("3", "Ranked", "Growth score + demand score, averaged",
+        funnel_step("3", "Ranked", "Player Growth score + demand score, averaged",
                     "Scorecard", target="heatmap", key="h3"),
         html.Div("→", className="funnel-arrow"),
         funnel_step("★", "Featured", "The top N by all-round score", "", final=True),
@@ -402,7 +402,7 @@ tab_pick = html.Div(id="pane-pick", className="tab-pane", children=[
             jump="See Chart 1 →"),
         kpi("kpi-candidates", "◎", "Candidates", "engaged, with few players",
             jump="See Chart 2 →"),
-        kpi("kpi-featured", "★", "Featured", "by growth + demand", tone="accent",
+        kpi("kpi-featured", "★", "Featured", "by player growth + demand", tone="accent",
             jump="See the scorecard →"),
     ]),
     html.Div(className="card card-lift", children=[
@@ -410,7 +410,7 @@ tab_pick = html.Div(id="pane-pick", className="tab-pane", children=[
             html.H2("Feature these games in next month's banner",
                     id="list-title", className="card-title"),
             html.P("The picks — already well-reviewed and engaged, "
-                   "ranked on growth + demand. Tick one game to inspect it below.",
+                   "ranked on player growth + demand. Tick one game to inspect it in more detail below.",
                    className="card-sub"),
         ]),
         html.Div(id="answer-list", className="list-wrap"),
@@ -469,12 +469,12 @@ tab_evidence = html.Div(id="pane-evidence", className="tab-pane",
     # buyer, Overall = the final score that orders the featured list.
     chart_card("heatmap",
                "Each row is a featured game, each cell its real figure. "
-               "Growth = player-base change over the last 6 months; Demand = "
+               "Player Growth = player-base change over the last 6 months; Demand = "
                "wishlist adds per buyer over the same window (“9×” = 9 wishlists "
                "for every 1 sale); Overall = the final 0–100 score that ranks the "
                "list — the average of the game's Growth score and Demand score "
                "(each a 0–100 rank among the candidates). Rows are ordered by "
-               "Overall, so the top row is the first banner slot; darker = "
+               "Overall, so the top row is the first banner slot. darker = "
                "stronger than the other featured games in that column.",
                extra="stack-gap"),
     html.P("Tip: use the Country filter in the sidebar to focus every chart on "
@@ -487,7 +487,7 @@ tab_evidence = html.Div(id="pane-evidence", className="tab-pane",
 main = html.Div(className="main", children=[
     html.Div(className="page-head", children=[
         html.Div([
-            html.H1("Which games should we feature next month?",
+            html.H1("Steam Home-page Planner Dashboard: Which games should we feature next month?",
                     id="page-title", className="page-title"),
             html.P("Well-reviewed, engaging games that few people play — "
                    "ranked by growth and buyer demand.",
@@ -678,20 +678,6 @@ def kpi_jump(_t, _c, _f):
     # clientside scroll fires even when the same card is clicked twice.
     clicks = (_t or 0) + (_c or 0) + (_f or 0)
     return "evidence", {"id": target, "t": clicks}
-
-
-# --- funnel steps jump to their chart too (e.g. "Ranked" -> the scorecard) ---
-# Each linked step's id carries its target chart; clicking switches to Evidence
-# and scrolls there. Duplicate outputs of tabs/scroll-target (kpi_jump owns them).
-@app.callback(Output("tabs", "value", allow_duplicate=True),
-              Output("scroll-target", "data", allow_duplicate=True),
-              Input({"type": "funnel", "target": ALL, "index": ALL}, "n_clicks"),
-              prevent_initial_call=True)
-def funnel_jump(clicks):
-    trig = ctx.triggered_id
-    if not isinstance(trig, dict) or not any(c for c in clicks):
-        return dash.no_update, dash.no_update
-    return "evidence", {"id": trig["target"], "t": sum(c or 0 for c in clicks)}
 
 
 app.clientside_callback(
