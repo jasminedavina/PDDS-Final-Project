@@ -367,7 +367,7 @@ tab_order = html.Div(id="pane-order", className="tab-pane",
         html.Div(className="list-head", children=[
             html.H2("Compare featured games", className="card-title"),
             html.P("Pick games to compare, month by month: their player growth, "
-                   "revenue growth and the change in wishlist adds. ",
+                   "revenue growth and demand growth (change in wishlist adds). ",
                    className="card-sub"),
         ]),
         html.Div(className="compare-wrap", children=[
@@ -417,10 +417,11 @@ tab_order = html.Div(id="pane-order", className="tab-pane",
                "on one axis; below 0 means the player base shrank that month.",
                extra="stack-gap"),
     chart_card("ts-demand",
-               "Demand = the month-over-month change in wishlists added "
-               "(this month − last month). Above 0 means more people added it to their "
+               "Demand growth = month-over-month % change in wishlists added "
+               "((this − last) ÷ last). Above 0 means more people added it to their "
                "wishlist than the month before; below 0 means fewer — so the line "
-               "traces when demand is building or cooling.",
+               "traces when demand is building or cooling. Shown as a rate so games "
+               "of any size compare on one axis.",
                extra="stack-gap"),
     chart_card("ts-revenue",
                "Revenue growth = month-over-month % change in revenue, where "

@@ -439,9 +439,9 @@ def fig_revenue_series(series):
 
 
 def fig_demand_series(series):
-    return _series_lines(series, "new_wishlists", "Demand per month",
-                         "Change in wishlists added vs. last month | above 0 = more buyers lining up.",
-                         "Change in wishlist adds", zero_ref=True)
+    return _series_lines(series, "wishlist_growth_pct", "Demand growth per month",
+                         "Month-over-month % change in wishlist adds | above 0 = more buyers lining up.",
+                         "Wishlist growth vs. last month", pct=True)
 
 
 def _big(v):
