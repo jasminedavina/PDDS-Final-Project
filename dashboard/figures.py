@@ -22,8 +22,10 @@ AMBER = "#425B9A"        # accent (kept name): the "feature" corner highlight
 ORANGE = "#FF95A5"       # the 10 picks (pink — high contrast vs blue)
 ORANGE_DK = "#EC6A82"    # deeper pink for the "feature" corner label
 # Qualitative palette for the Tab-3 compare lines (one colour per game).
-LINE_COLORS = ["#425B9A", "#FF95A5", "#76C0EC", "#8A5BD6", "#2BA6A0",
-               "#E0A53E", "#C94F7C", "#5A6472"]
+# Balanced muted tones at similar saturation and lightness, so the lines stay
+# distinct from each other but none jumps out (no neon pink dominating).
+LINE_COLORS = ["#4C78B5", "#4FA6A0", "#8A79C0", "#C9798F", "#6FA96B",
+               "#C6A15B", "#7E8BA6", "#A6739E"]
 INK = "#1D1E2C"
 SUB = "#585A6E"
 GRID = "#EDEEF4"         # faint cool grid on the white canvas
