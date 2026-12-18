@@ -99,6 +99,13 @@ def load_real():
     df = df.dropna(subset=["Name", "Primary_Genre", "Review_Score_Pct", "Total_Reviews"])
     dropped_missing = before - len(df)
 
+    # Drop games whose genre is "Unknown" — they can't be filtered or reasoned
+    # about by genre, so they are excluded from the dashboard entirely. (Done
+    # before top-up, so the "Unknown" genre is never recreated.)
+    before_unknown = len(df)
+    df = df[df["Primary_Genre"].astype(str).str.strip() != "Unknown"]
+    dropped_unknown = before_unknown - len(df)
+
     # Parse release date; clip discount to 0-100.
     df["release_date"] = pd.to_datetime(df["Release_Date"], errors="coerce").dt.strftime("%Y-%m-%d")
     df["Discount_Pct"] = df["Discount_Pct"].fillna(0).clip(0, 100).astype(int)
@@ -107,7 +114,8 @@ def load_real():
     df["Review_Score_Pct"] = df["Review_Score_Pct"].clip(0, 100).astype(float)
 
     print(f"Loaded {n0} rows; dropped {dropped_missing} with missing "
-          f"Name/Genre/Review_Score/Total_Reviews; kept {len(df)}.")
+          f"Name/Genre/Review_Score/Total_Reviews; dropped {dropped_unknown} "
+          f"with Unknown genre; kept {len(df)}.")
     df = df.reset_index(drop=True)
     df["is_synthetic"] = 0
     return df
