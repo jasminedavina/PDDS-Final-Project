@@ -247,21 +247,29 @@ def fig_engagement(scatter, n_candidates):
     fig.add_hline(y=50, line_dash="dash", line_color=GREY)
     fig.add_vline(x=50, line_dash="dash", line_color=GREY)
 
-    ann = [(3, 104, "Engaged, few players → feature", ORANGE_DK),
-           (97, 104, "Popular and engaged", SUB),
-           (3, 2, "Low priority", SUB),
-           (97, 2, "Many players, low engagement", SUB)]
-    for x, y, txt, col in ann:
-        fig.add_annotation(x=x, y=y, text=txt, showarrow=False,
-                           font=dict(size=11, color=col),
-                           bgcolor="rgba(255,255,255,0.85)",
-                           xanchor="left" if x < 50 else "right")
+    # Game count per quadrant (split at the median lines), so every corner says
+    # how many games fall there, not just what the corner means. The top-left
+    # (feature zone) uses the criteria count — the paid candidates — to stay in
+    # step with the KPI and legend; the other three are plain quadrant counts.
+    px, hy = scatter["players_pct"], scatter["hours_pct"]
+    n_tr = int(((px >= 50) & (hy >= 50)).sum())   # popular & engaged
+    n_bl = int(((px < 50) & (hy < 50)).sum())     # low priority
+    n_br = int(((px >= 50) & (hy < 50)).sum())    # many players, low engagement
 
-    # Count label on the plot itself: how many games meet the criteria (i.e.
-    # sit in the feature zone), so the number reads without the legend.
-    fig.add_annotation(x=3, y=96, text=f"<b>{n_meet}</b> games meet the criteria",
-                       showarrow=False, font=dict(size=11, color=ORANGE_DK),
-                       bgcolor="rgba(255,255,255,0.88)", xanchor="left")
+    # (x, y, x-anchor, y-anchor, label, count-line, colour) for each corner.
+    quad = [(3, 104, "left", "top", "Engaged, few players → feature",
+             f"{n_meet} meet the criteria", ORANGE_DK),
+            (97, 104, "right", "top", "Popular and engaged",
+             f"{n_tr} games", SUB),
+            (3, 3, "left", "bottom", "Low priority",
+             f"{n_bl} games", SUB),
+            (97, 3, "right", "bottom", "Many players, low engagement",
+             f"{n_br} games", SUB)]
+    for x, y, xa, ya, label, count, col in quad:
+        fig.add_annotation(x=x, y=y, xanchor=xa, yanchor=ya, align=xa,
+                           text=f"{label}<br><b>{count}</b>", showarrow=False,
+                           font=dict(size=11, color=col),
+                           bgcolor="rgba(255,255,255,0.88)")
 
     fig = _layout(fig, "Step 2 · Player base vs. time spent in game",
                   "Engaged but under-played — orange = the picks.",
