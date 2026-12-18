@@ -181,8 +181,8 @@ sidebar = html.Div(className="sidebar", children=[
         html.Div("Number of Games to feature", className="side-section"),
         html.Div(className="side-block", children=[
             html.Label("Feature 10 games", id="n-label", className="side-label"),
-            dcc.Slider(id="n-featured", min=5, max=20, step=1, value=10,
-                       marks={5: "5", 10: "10", 15: "15", 20: "20"},
+            dcc.Slider(id="n-featured", min=5, max=15, step=1, value=10,
+                       marks={5: "5", 10: "10", 15: "15"},
                        tooltip={"placement": "bottom", "always_visible": False},
                        className="n-slider"),
             html.P("How many games fill the home-page banner.",
@@ -418,10 +418,11 @@ tab_order = html.Div(id="pane-order", className="tab-pane",
                "on one axis; below 0 means the player base shrank that month.",
                extra="stack-gap"),
     chart_card("ts-demand",
-               "Demand = wishlists added per sale that month (wishlist adds ÷ purchases). "
-               "“3×” means 3 people wishlisted the game that month for every 1 who bought "
-               "it — higher means more buyers waiting. A month with no sales is left blank. "
-               "This is the monthly view of the same demand measure the Evidence tab scores.",
+               "Demand growth = month-over-month % change in wishlists added "
+               "((this − last) ÷ last). Above 0 means more people added it to their "
+               "wishlist than the month before; below 0 means fewer — so the line "
+               "traces when demand is building or cooling. Shown as a rate so games "
+               "of any size compare on one axis.",
                extra="stack-gap"),
     chart_card("ts-revenue",
                "Revenue growth = month-over-month % change in revenue, where "

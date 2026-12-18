@@ -219,7 +219,7 @@ def monthly_series(conn, game_ids, country="All"):
     empty = pd.DataFrame(columns=["game_id", "game_name", "month", "players",
                                   "new_players", "revenue", "new_revenue",
                                   "players_growth_pct", "revenue_growth_pct",
-                                  "wishlists", "demand_ratio"])
+                                  "wishlists", "wishlist_growth_pct"])
     ids = [int(i) for i in game_ids]
     if not ids:
         return empty
@@ -243,10 +243,6 @@ def monthly_series(conn, game_ids, country="All"):
     if df.empty:
         return empty
     df["revenue"] = df["purchases"] * df["price_usd"] * (1.0 - df["discount_pct"] / 100.0)
-    # Demand that month = wishlists added per sale (level, not a growth rate); a
-    # month with no sales is undefined (NaN), so the line simply breaks there.
-    df["demand_ratio"] = np.where(df["purchases"] > 0,
-                                  df["wishlists"] / df["purchases"], np.nan)
     # Keep month order stable, then derive NET NEW players month-over-month
     # (players[m] - players[m-1]); the first month per game is NaN (no prior).
     df["month"] = pd.Categorical(df["month"], categories=all_months(conn), ordered=True)
@@ -263,6 +259,10 @@ def monthly_series(conn, game_ids, country="All"):
                                 ).replace([np.inf, -np.inf], np.nan)
     df["revenue_growth_pct"] = (g["revenue"].pct_change() * 100.0
                                 ).replace([np.inf, -np.inf], np.nan)
+    # Demand path: month-over-month % change in wishlists added, so the line
+    # rises when more people are lining up to buy and falls when fewer are.
+    df["wishlist_growth_pct"] = (g["wishlists"].pct_change() * 100.0
+                                 ).replace([np.inf, -np.inf], np.nan)
     return df
 
 

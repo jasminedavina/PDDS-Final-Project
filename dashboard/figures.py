@@ -9,27 +9,26 @@ orange / grey, no legends except the Answer chart, plain words only (no
 import numpy as np
 import plotly.graph_objects as go
 
-# Palette — modelled on the Plotly "Clinical Trial Enrollment" template: a
-# light, warm canvas with a teal primary and a quiet warm-grey for everything
-# else.  BLUE* names are kept so every chart that already references them
-# recolours in one place.
-BLUE = "#0E6F6A"         # featured / important  (teal primary)
-BLUE_LT = "#9ACFCA"      # second part of the Answer bars / candidates
-BLUE_DK = "#0A504C"      # the final 10 picks, so they stand out from candidates
-GREY = "#CFCDC5"         # everything else (warm grey)
-AMBER = "#0E6F6A"        # accent (kept name): the "feature" corner highlight
+# Palette — blue / pink on a warm beige canvas.  The BLUE*/ORANGE* names are
+# kept (they're referenced throughout) but now hold blues and pinks, so the
+# whole dashboard recolours from this one place.
+BLUE = "#425B9A"         # featured / important  (blue primary)
+BLUE_LT = "#76C0EC"      # second part of the Answer bars / candidates (light blue)
+BLUE_DK = "#2F4578"      # the final 10 picks, so they stand out from candidates
+GREY = "#A8AAB6"         # everything else (cool grey, reads on the beige canvas)
+AMBER = "#425B9A"        # accent (kept name): the "feature" corner highlight
 # Contrasting accent used ONLY in the scatter (chart 2), so the final 10 read
-# clearly against the teal candidates and the grey field.
-ORANGE = "#E8833A"       # the 10 picks (high contrast vs teal)
-ORANGE_DK = "#C9631B"    # darker orange for the "feature" corner label
+# clearly against the blue candidates and the grey field.
+ORANGE = "#FF95A5"       # the 10 picks (pink — high contrast vs blue)
+ORANGE_DK = "#EC6A82"    # deeper pink for the "feature" corner label
 # Qualitative palette for the Tab-3 compare lines (one colour per game).
-LINE_COLORS = ["#0E6F6A", "#E8833A", "#5B8DEF", "#C94F7C", "#8A5BD6",
-               "#3AA675", "#C9A227", "#5A6472"]
+LINE_COLORS = ["#425B9A", "#FF95A5", "#76C0EC", "#8A5BD6", "#2BA6A0",
+               "#E0A53E", "#C94F7C", "#5A6472"]
 INK = "#1D1E2C"
 SUB = "#585A6E"
-GRID = "#EDEEF4"
-AXIS = "#D6D7E2"
-CARD_BG = "#FFFFFF"      # match the (now white) card background behind figures
+GRID = "#EFE7CF"         # faint warm grid on the beige canvas
+AXIS = "#D9CFB2"         # soft warm axis lines
+CARD_BG = "#FFF6DC"      # match the (now beige) card background behind figures
 
 # One size for every axis across all charts, so the whole dashboard reads as one
 # system: TICK for tick labels, AXT for axis titles.
@@ -353,7 +352,7 @@ def fig_map(map_df, selected_iso=None):
     else:
         fig = go.Figure(go.Choropleth(
             locations=map_df["iso3"], z=map_df["wishlist_ratio"],
-            text=map_df["country_name"], colorscale=[[0, "#E3F1EF"], [1, BLUE]],
+            text=map_df["country_name"], colorscale=[[0, "#E3EDF9"], [1, BLUE]],
             marker_line_color="white", marker_line_width=0.5,
             colorbar=dict(title="Waiting to<br>buy per sale", len=0.7, thickness=12),
             hovertemplate="%{text}<br>%{z:.1f} waiting to buy per sale<extra></extra>"))
@@ -372,7 +371,7 @@ def fig_map(map_df, selected_iso=None):
 
 # --- TAB 3: compare featured games over time --------------------------------
 def _series_lines(series, value_col, title, question, yaxis, money=False,
-                  zero_ref=False, pct=False, flag_free=False, ratio=False):
+                  zero_ref=False, pct=False, flag_free=False):
     """Shared builder for the two time-series: one coloured line per game.
 
     zero_ref=True (or pct=True) keeps the axis around 0 and draws a zero line,
@@ -398,9 +397,7 @@ def _series_lines(series, value_col, title, question, yaxis, money=False,
                 hovertemplate=(f"<b>{name}</b><br>Free-to-play — "
                                "no store revenue to track<extra></extra>"))
             continue
-        if ratio:
-            fmt = "%{y:.1f}×"            # wishlists per sale, e.g. 3.1×
-        elif pct:
+        if pct:
             fmt = "%{y:+.1f}%"           # signed percent, e.g. -3.2%
         elif money and zero_ref:
             fmt = "%{y:+$,.0f}"          # signed currency, e.g. -$5,000
@@ -423,7 +420,7 @@ def _series_lines(series, value_col, title, question, yaxis, money=False,
     signed = zero_ref or pct
     fig.update_yaxes(title=yaxis, rangemode=("normal" if signed else "tozero"),
                      tickprefix="$" if money else None,
-                     ticksuffix=("%" if pct else "×" if ratio else None))
+                     ticksuffix="%" if pct else None)
     if signed:
         fig.add_hline(y=0, line_color=SUB, line_width=1)
     return fig
@@ -442,9 +439,9 @@ def fig_revenue_series(series):
 
 
 def fig_demand_series(series):
-    return _series_lines(series, "demand_ratio", "Demand per month",
-                         "Wishlists added per sale each month | higher = more buyers waiting to buy.",
-                         "Wishlists per sale", ratio=True)
+    return _series_lines(series, "wishlist_growth_pct", "Demand growth per month",
+                         "Month-over-month change in wishlist adds | above 0 = more buyers lining up.",
+                         "Wishlist growth vs. last month", pct=True)
 
 
 def _big(v):
@@ -498,7 +495,7 @@ def fig_scorecard(sc):
     # on every cell (a heatmap uses a single text colour).
     fig = go.Figure(go.Heatmap(
         z=znorm, x=cols, y=names,
-        colorscale=[[0, "#F3F1EA"], [0.5, "#CDE7E4"], [1, "#7FC6BF"]],
+        colorscale=[[0, "#FFF6DC"], [0.5, "#C4DBF4"], [1, "#8FB3E6"]],
         zmin=0, zmax=1, xgap=3, ygap=3, showscale=False,
         text=text, texttemplate="%{text}",
         textfont=dict(size=12, color=INK),
